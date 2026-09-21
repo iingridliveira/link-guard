@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Link Guard",
+  "version": "0.1.0",
+  "description": "Detecta e sinaliza links falsos ou suspeitos nas páginas que você visita.",
+  "permissions": ["activeTab", "scripting"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "Link Guard"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

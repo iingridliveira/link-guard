@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Link Guard</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        width: 280px;
+        margin: 0;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 15px;
+        margin: 0 0 8px;
+      }
+      #summary {
+        font-size: 13px;
+        color: #333;
+        margin-bottom: 8px;
+      }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        max-height: 240px;
+        overflow-y: auto;
+      }
+      li {
+        font-size: 12px;
+        padding: 6px 4px;
+        border-bottom: 1px solid #eee;
+        word-break: break-all;
+      }
+      .dangerous {
+        border-left: 4px solid #d32f2f;
+      }
+      .suspicious {
+        border-left: 4px solid #f9a825;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Link Guard</h1>
+    <div id="summary">Escaneando a página...</div>
+    <ul id="results"></ul>
+    <script src="popup.js"></script>
+  </body>
+</html>

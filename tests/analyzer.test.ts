@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import { analyzeLink, analyzeLinks } from "../src/analyzer";
+
+describe("analyzeLink", () => {
+  it("marks a normal HTTPS link as safe", () => {
+    const result = analyzeLink("https://www.wikipedia.org/wiki/Cat");
+    expect(result.verdict).toBe("safe");
+    expect(result.reasons).toHaveLength(0);
+  });
+
+  it("flags malformed URLs", () => {
+    const result = analyzeLink("not a url");
+    expect(result.verdict).not.toBe("safe");
+    expect(result.reasons.some((r) => r.includes("inválida"))).toBe(true);
+  });
+
+  it("flags raw IP addresses as suspicious", () => {
+    const result = analyzeLink("http://192.168.1.50/login");
+    expect(result.score).toBeGreaterThanOrEqual(30);
+    expect(result.reasons.some((r) => r.includes("IP"))).toBe(true);
+  });
+
+  it("flags punycode / homograph domains", () => {
+    const result = analyzeLink("https://xn--pple-43d.com/account");
+    expect(result.reasons.some((r) => r.includes("punycode"))).toBe(true);
+  });
+
+  it("flags domains mixing Latin and Cyrillic characters", () => {
+    const result = analyzeLink("https://аpple.com/verify");
+    expect(result.reasons.some((r) => r.includes("homoglifos"))).toBe(true);
+  });
+
+  it("flags known URL shorteners", () => {
+    const result = analyzeLink("https://bit.ly/3xample");
+    expect(result.reasons.some((r) => r.includes("encurtado"))).toBe(true);
+  });
+
+  it("flags the '@' authority trick", () => {
+    const result = analyzeLink("https://www.paypal.com@evil-site.ru/login");
+    expect(result.verdict).toBe("dangerous");
+    expect(result.reasons.some((r) => r.includes("@"))).toBe(true);
+  });
+
+  it("flags excessive subdomains", () => {
+    const result = analyzeLink(
+      "https://login.secure.account.paypal.verification.example-attacker.com/"
+    );
+    expect(result.reasons.some((r) => r.includes("subdomínios"))).toBe(true);
+  });
+
+  it("flags typosquatting close to a known brand", () => {
+    const result = analyzeLink("https://paypa1.com/login");
+    expect(result.reasons.some((r) => r.includes("typosquatting"))).toBe(true);
+  });
+
+  it("flags brand names embedded in an unrelated domain", () => {
+    const result = analyzeLink("https://paypal-security-update.com/confirm");
+    expect(
+      result.reasons.some((r) => r.includes("personificação") || r.includes("typosquatting"))
+    ).toBe(true);
+  });
+
+  it("does not flag the real brand domain", () => {
+    const result = analyzeLink("https://www.paypal.com/signin");
+    expect(result.reasons.some((r) => r.includes("typosquatting"))).toBe(false);
+    expect(result.reasons.some((r) => r.includes("personificação"))).toBe(false);
+  });
+
+  it("flags a mismatch between visible link text and the real destination", () => {
+    const result = analyzeLink("https://evil-tracker.net/x", "www.google.com");
+    expect(result.reasons.some((r) => r.includes("mismatch"))).toBe(true);
+  });
+
+  it("does not flag matching link text and destination", () => {
+    const result = analyzeLink("https://www.github.com/", "www.github.com");
+    expect(result.reasons.some((r) => r.includes("mismatch"))).toBe(false);
+  });
+
+  it("classifies overall severity via score thresholds", () => {
+    const safe = analyzeLink("https://www.mozilla.org/");
+    const dangerous = analyzeLink("http://192.168.0.1@paypa1.com.suspicious-login.top/verify");
+    expect(safe.verdict).toBe("safe");
+    expect(dangerous.verdict).toBe("dangerous");
+    expect(dangerous.score).toBeGreaterThan(safe.score);
+  });
+});
+
+describe("analyzeLinks", () => {
+  it("analyzes a batch of links and preserves order", () => {
+    const results = analyzeLinks([
+      { url: "https://www.wikipedia.org" },
+      { url: "https://bit.ly/abc" },
+    ]);
+    expect(results).toHaveLength(2);
+    expect(results[0].verdict).toBe("safe");
+    expect(results[1].reasons.length).toBeGreaterThan(0);
+  });
+});
