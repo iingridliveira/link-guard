@@ -1,0 +1,41 @@
+name: revisao-agente
+
+# Agente de revisão comentando nos PRs (requisito da rubrica).
+# Autenticação: secret CLAUDE_CODE_OAUTH_TOKEN (gerado com `claude setup-token`) ou ANTHROPIC_API_KEY.
+# Alternativa sem custo de tokens: instalar o app CodeRabbit no repositório e apagar este arquivo.
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review]
+
+concurrency:
+  group: review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  revisar:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: "--max-turns 12 --model sonnet"
+          prompt: |
+            REPOSITÓRIO: ${{ github.repository }}
+            PR: ${{ github.event.pull_request.number }}
+
+            Revise este PR seguindo o subagente em .agents/agents/reviewer.md e as regras do AGENTS.md.
+            Compare com os critérios de aceite citados no corpo do PR (IDs de specs/) e com specs/api.md.
+            Publique comentários inline só para itens BLOQUEANTE ou IMPORTANTE, e um comentário-resumo
+            com o veredito (APROVAR ou PEDIR MUDANÇAS). Escreva em português.

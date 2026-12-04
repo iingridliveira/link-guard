@@ -2,7 +2,37 @@
 
 Todo dia, ataques de phishing escondem seu verdadeiro destino atrás de links que parecem confiáveis, e a maioria das pessoas não tem como perceber isso antes de clicar — o Link Guard é uma extensão de navegador que analisa cada link de uma página e sinaliza, visualmente, os que parecem falsos ou suspeitos.
 
-## O que ela faz
+Agora o Link Guard também tem um **site** onde qualquer pessoa cola uma mensagem suspeita (WhatsApp, SMS, e-mail) e um **agente de IA**
+explica, em linguagem simples, se o link é golpe, por quê e o que fazer.
+
+**Produto no ar:** [PREENCHER URL] · **Vídeo de pitch:** [PREENCHER] · Projeto final da Especialização em Desenvolvimento com IA — Programadores do Amanhã
+
+![Demonstração](docs/midia/demo.gif) <!-- I6 -->
+
+## Equipe e quem fez o quê
+
+| Parte | Dona/dono | Etapas (PRs) |
+|---|---|---|
+| Regras de detecção (`packages/analyzer`), catálogo de marcas | **Ingrid Oliveira** ([@iingridliveira](https://github.com/iingridliveira)) | I1, I2 |
+| Extensão de navegador | **Ingrid Oliveira** | versão inicial, I1, I6 |
+| Site: análise, histórico, mural; e2e | **Ingrid Oliveira** | I3, I4, I5, I7 |
+| Evidência da dor e specs do usuário | **Ingrid Oliveira** (entrevistas com o Samuel) | I0 |
+| Harness: Husky, CI, revisão por agente, proteção da main | **Samuel** ([PREENCHER usuário]) | S0 |
+| Backend, banco e deploy do backend | **Samuel** | S2, S6 |
+| Agente: loop, tools, prompts, evals, teste de prompt injection | **Samuel** | S1, S3, S4, S5 |
+| README, vídeo de pitch | os dois | — |
+
+Cada PR é revisado pela outra pessoa da dupla e por um agente de revisão no CI. Plano completo: [`docs/BACKLOG.md`](docs/BACKLOG.md).
+
+## 1. Problema
+
+- **Quem tem a dor:** [PREENCHER — ver `docs/dor/README.md`]
+- **Como confirmamos:** [PREENCHER — entrevista, prints, formulário]
+- **Quanto custa hoje:** [PREENCHER — tempo ou dinheiro]
+
+## 2. Solução
+
+### Extensão (sem rede, em toda página)
 
 - Escaneia todos os links (`<a href="...">`) da página atual.
 - Aplica heurísticas de segurança para calcular um score de suspeita e um veredito (`safe`, `suspicious`, `dangerous`), entre elas:
@@ -15,49 +45,100 @@ Todo dia, ataques de phishing escondem seu verdadeiro destino atrás de links qu
   - divergência entre o texto exibido do link e o destino real.
 - Destaca visualmente (borda + tooltip) os links suspeitos ou perigosos diretamente na página.
 - Mostra um resumo no popup da extensão e no badge do ícone da barra de ferramentas.
+- Para links suspeitos, o botão **"Analisar com IA"** pede uma análise mais profunda ao agente. <!-- I6 -->
 
-## Estrutura do projeto
+### Site + agente (para a mensagem que chegou no celular)
 
+1. A pessoa cola a mensagem inteira.
+2. O backend extrai o link e o agente decide quais verificações fazer.
+3. O veredito aparece com classificação, confiança, marca imitada, motivos e recomendação.
+4. Cada análise fica no histórico, com a linha do tempo das verificações do agente.
+
+Specs com critérios de aceite: [`specs/`](specs/) · Contrato da API: [`specs/api.md`](specs/api.md).
+
+## 3. Arquitetura
+
+```mermaid
+flowchart LR
+    U([Pessoa]) --> E[Extensão MV3]
+    U --> W[Site React + Vite<br/>Vercel]
+    E -- analyzer local --> A[packages/analyzer]
+    E -- "Analisar com IA" --> B
+    W -- "POST /api/analises" --> B[Backend Fastify<br/>Render]
+    B --> L[Loop do agente]
+    L <--> M[(LLM · provedor e modelo por env)]
+    L --> T1[analisar_url] --> A
+    L --> T2[buscar_marca]
+    L --> T3[consultar_registro · RDAP]
+    L --> T4[consultar_certificados · crt.sh]
+    L --> T5[ler_pagina · rede segura]
+    L --> T6[registrar_veredito · schema zod]
+    B --> D[(Postgres · Neon<br/>análises + tool calls)]
 ```
-src/            código-fonte da extensão (TypeScript)
-  analyzer.ts   heurísticas de detecção (lógica pura, sem dependência de navegador)
-  content.ts    content script: escaneia a página e sinaliza links
-  background.ts service worker: mantém o badge do ícone atualizado
-  popup/        popup da extensão
-tests/          testes automatizados (Vitest), separados do código-fonte
-manifest.json   manifesto da extensão (Manifest V3)
-scripts/        script de build (empacota os arquivos para dist/)
-```
 
-## Desenvolvimento
+## 4. O agente
 
-Instalar dependências:
+| Requisito | Onde está |
+|---|---|
+| Tools próprias com nome, description e schema | `backend/src/agent/tools/` (uma por arquivo, schema zod) |
+| Loop: modelo → tool call → execução → resultado → nova decisão | `backend/src/agent/loop.ts` |
+| Parada e limite de iterações | `registrar_veredito` ou `AGENT_MAX_ITERATIONS` (8) → `inconclusive` |
+| Saída estruturada usada pelo sistema | schema `Veredito`, salvo na tabela `analises` |
+| Erro de tool tratado | tools devolvem `{ ok: false, erro }`; o loop segue |
+| Conteúdo de tool é dado | `ler_pagina` marca o conteúdo como não confiável; teste automatizado de prompt injection |
+| Prompts em arquivo; provedor e modelo por env | `backend/src/agent/prompts/`; `LLM_PROVIDER`, `LLM_MODEL` |
+| Log de cada tool call, custo e latência | tabela `tool_calls` + tokens, custo e latência por análise |
+| Evals | `npm run evals`, 7 casos com pass/fail, incluindo recusa ([`evals/README.md`](evals/README.md)) |
 
-```bash
+## 5. Stack
+
+TypeScript em tudo · Extensão: Manifest V3 + esbuild · Site: React + Vite · Backend: Node 22 + Fastify + zod + Drizzle ·
+Banco: Postgres (Neon) · LLM: Gemini API (adaptador trocável) · Testes: Vitest, Playwright, evals próprios ·
+Harness: ESLint, tsc, Husky, commitlint, GitHub Actions, agente de revisão. Decisões em [`docs/adr/`](docs/adr/).
+
+## 6. Como rodar
+
+```powershell
+git clone -c core.symlinks=true https://github.com/iingridliveira/link-guard.git
+Set-Location link-guard
+Copy-Item .env.example .env     # preencha GEMINI_API_KEY e DATABASE_URL
 npm install
+npm run verify
+npm run dev                      # site em http://localhost:5173, API em http://localhost:3333
 ```
 
-Rodar os testes:
-
-```bash
-npm test
-```
-
-Checar tipos:
-
-```bash
-npm run typecheck
-```
-
-Gerar o build da extensão (saída em `dist/`):
-
-```bash
-npm run build
-```
-
-## Instalar no navegador (modo desenvolvedor)
+### Instalar a extensão (modo desenvolvedor)
 
 1. Rode `npm run build`.
 2. Abra `chrome://extensions` (ou equivalente no seu navegador baseado em Chromium).
 3. Ative o "Modo do desenvolvedor".
-4. Clique em "Carregar sem compactação" e selecione a pasta `dist/`.
+4. Clique em "Carregar sem compactação" e selecione a pasta `extension/dist/` (antes do I1: `dist/`).
+
+## 7. Custo estimado por mês
+
+| Item | Plano | Custo/mês |
+|---|---|---|
+| Site | Vercel Hobby | [PREENCHER] |
+| Backend | Render | [PREENCHER] |
+| Banco | Neon Free | [PREENCHER] |
+| LLM | Gemini API | análises/mês × custo médio por análise (do log) = [PREENCHER] |
+
+## 8. Como trabalhamos
+
+- **Specs primeiro** (EARS, com IDs), **contrato da API** combinado entre os dois, **ADRs** para decisões reais.
+- Cada etapa do backlog vira um PR, executado com o Claude Code pela skill `/executar-etapa` ([guia](docs/GUIA-INGRID.md)).
+- **Husky** (lint, typecheck, commitlint) · **CI** (lint, typecheck, testes, build, evals, e2e, scan de segredos, `npm audit`) ·
+  **agente de revisão** comentando nos PRs · **main protegida** (CI verde + aprovação da outra pessoa da dupla).
+- Skills e subagentes do projeto em [`.agents/`](.agents/) (`executar-etapa`, `verify-change`, `write-adr`, `nova-tool`;
+  `verifier`, `reviewer`, `escritor-de-testes`).
+- O Samuel coordenou as etapas dele com o Hermes Agent chamando Claude Code, Codex e Gemini CLI.
+
+## 9. Limitações e próximos passos
+
+- Páginas que mostram conteúdo diferente para robôs podem enganar `ler_pagina`.
+- O link vai ao servidor só quando a pessoa pede a análise com IA.
+- Próximo passo: IA rodando no próprio navegador (reconhecimento de logo), estudada na pesquisa inicial.
+
+## Créditos
+
+Ver [`CREDITOS.md`](CREDITOS.md).

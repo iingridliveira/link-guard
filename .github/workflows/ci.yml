@@ -1,0 +1,110 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    name: verificar
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: guardiao
+          POSTGRES_PASSWORD: guardiao
+          POSTGRES_DB: guardiao
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U guardiao"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://guardiao:guardiao@localhost:5432/guardiao
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Testes
+        run: npm test
+
+      - name: Build (extensão e site)
+        run: npm run build
+
+      - name: Sem chave de LLM no frontend (ADR-0001)
+        run: npm run check:sem-segredos-no-front
+
+      - name: Evals do agente
+        run: npm run evals --if-present
+        env:
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+
+      - name: Instalar navegador do Playwright
+        if: hashFiles('e2e/**') != ''
+        run: npx playwright install --with-deps chromium
+
+      - name: Migrações
+        run: npm run db:migrate --if-present
+
+      - name: E2E (backend com LLM falso, determinístico)
+        run: npm run e2e --if-present
+        env:
+          LLM_PROVIDER: falso
+
+      - name: Guardar relatórios
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorios
+          path: |
+            evals/resultados/
+            playwright-report/
+          if-no-files-found: ignore
+
+  seguranca:
+    name: seguranca
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan de segredos (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Dependências com vulnerabilidade alta
+        run: npm audit --audit-level=high --omit=dev
