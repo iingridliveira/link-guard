@@ -1,4 +1,21 @@
 node_modules/
 dist/
+build/
+coverage/
+playwright-report/
+test-results/
 *.log
 .DS_Store
+*.zip
+
+# Segredos
+.env
+.env.*
+!.env.example
+
+# Orquestração pessoal (Hermes) do Samuel: fica só na máquina dele
+.orchestra/
+
+# Resultados de eval locais (o CI guarda os seus como artefato)
+evals/resultados/*.json
+!evals/resultados/.gitkeep
