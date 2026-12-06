@@ -3,10 +3,13 @@
 Fronteira entre o site/extensão (Ingrid) e o backend (Samuel). Os dois lados trabalham contra este contrato;
 mudanças aqui exigem aprovação dos dois no PR.
 
-Base: `VITE_API_URL` (dev: `http://localhost:3333`). Todas as rotas aceitam/enviam JSON.
+Base: `VITE_API_URL` (dev: `http://localhost:3333`). Requisições e respostas com corpo usam JSON
+(`Content-Type: application/json`); rotas sem corpo de requisição não precisam enviá-lo, e `204` responde sem corpo.
 Cabeçalho obrigatório: `X-Cliente-Id: <uuid gerado no navegador>` (HI-05).
 Se o cabeçalho faltar ou não for um UUID, toda rota (menos `GET /api/saude`) responde `400 CLIENTE_ID_INVALIDO` (API-01).
-Todo erro 4xx/5xx usa o corpo `Erro`; `503` é sempre `503 BANCO_INDISPONIVEL` (API-02).
+Todo erro 4xx/5xx usa o corpo `Erro`; `503` é sempre `503 BANCO_INDISPONIVEL` ou `503 LLM_INDISPONIVEL` (API-02).
+Se `GET` ou `DELETE /api/analises/:id` receber o id de uma análise criada com outro `X-Cliente-Id`, então a rota responde
+`404 NAO_ENCONTRADA`, igual a um id inexistente, sem revelar que a análise existe (API-03; teste de rota em `backend/tests/`).
 
 ## Tipos
 
@@ -54,13 +57,13 @@ interface Erro {
 
 ## Rotas
 
-| Método e caminho           | Corpo                                        | Sucesso                                                | Erros                                                                                                   |
-| -------------------------- | -------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| `POST /api/analises`       | `{ "texto": string }` (1 a 5.000 caracteres) | `201` `Analise`                                        | `400 SEM_LINK` (AL-07), `400 TEXTO_LONGO` (AL-08), `503 BANCO_INDISPONIVEL` (HI-04), `500 ERRO_INTERNO` |
-| `GET /api/analises`        | —                                            | `200` `{ "itens": Analise[] }` (últimas 50 do cliente) | `503`                                                                                                   |
-| `GET /api/analises/:id`    | —                                            | `200` `Analise & { "tool_calls": ToolCall[] }`         | `404 NAO_ENCONTRADA`, `503`                                                                             |
-| `DELETE /api/analises/:id` | —                                            | `204`                                                  | `404`, `503`                                                                                            |
-| `GET /api/saude`           | —                                            | `200` `{ "ok": true }`                                 | —                                                                                                       |
+| Método e caminho           | Corpo                                        | Sucesso                                                | Erros                                                                                                                                   |
+| -------------------------- | -------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/analises`       | `{ "texto": string }` (1 a 5.000 caracteres) | `201` `Analise`                                        | `400 SEM_LINK` (AL-07), `400 TEXTO_LONGO` (AL-08), `503 BANCO_INDISPONIVEL` (HI-04), `503 LLM_INDISPONIVEL` (AG-15), `500 ERRO_INTERNO` |
+| `GET /api/analises`        | —                                            | `200` `{ "itens": Analise[] }` (últimas 50 do cliente) | `503`                                                                                                                                   |
+| `GET /api/analises/:id`    | —                                            | `200` `Analise & { "tool_calls": ToolCall[] }`         | `404 NAO_ENCONTRADA` (também para análise de outro cliente, API-03), `503`                                                              |
+| `DELETE /api/analises/:id` | —                                            | `204`                                                  | `404` (também para análise de outro cliente, API-03), `503`                                                                             |
+| `GET /api/saude`           | —                                            | `200` `{ "ok": true }`                                 | —                                                                                                                                       |
 
 Extra (S7/I7): `POST /api/mural/propostas`, `POST /api/mural/publicacoes` (exige `{ "confirmado": true }`), `GET /api/mural`.
 
