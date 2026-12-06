@@ -5,6 +5,8 @@ mudanças aqui exigem aprovação dos dois no PR.
 
 Base: `VITE_API_URL` (dev: `http://localhost:3333`). Todas as rotas aceitam/enviam JSON.
 Cabeçalho obrigatório: `X-Cliente-Id: <uuid gerado no navegador>` (HI-05).
+Se o cabeçalho faltar ou não for um UUID, toda rota (menos `GET /api/saude`) responde `400 CLIENTE_ID_INVALIDO` (API-01).
+Todo erro 4xx/5xx usa o corpo `Erro`; `503` é sempre `503 BANCO_INDISPONIVEL` (API-02).
 
 ## Tipos
 
