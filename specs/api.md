@@ -1,0 +1,68 @@
+# Contrato da API
+
+Fronteira entre o site/extensão (Ingrid) e o backend (Samuel). Os dois lados trabalham contra este contrato;
+mudanças aqui exigem aprovação dos dois no PR.
+
+Base: `VITE_API_URL` (dev: `http://localhost:3333`). Todas as rotas aceitam/enviam JSON.
+Cabeçalho obrigatório: `X-Cliente-Id: <uuid gerado no navegador>` (HI-05).
+
+## Tipos
+
+```ts
+type Classificacao = "dangerous" | "suspicious" | "safe" | "inconclusive" | "refused";
+// Os três primeiros são os mesmos vereditos do analyzer. Rótulos na tela:
+// dangerous = "Golpe", suspicious = "Suspeito", safe = "Parece seguro",
+// inconclusive = "Não deu para concluir", refused = "Pedido recusado".
+
+interface Veredito {
+  classificacao: Classificacao;
+  confianca: number; // 0 a 1
+  marca_imitada: string | null;
+  motivos: string[]; // 1 a 5
+  recomendacao: string;
+  sinais_de_manipulacao: boolean;
+}
+
+interface ToolCall {
+  ordem: number;
+  tool: string;
+  argumentos: unknown;
+  resultado_resumo: string; // até 2 KB
+  ok: boolean;
+  latencia_ms: number;
+}
+
+interface Analise {
+  id: string;
+  criada_em: string; // ISO 8601
+  texto: string;
+  url_analisada: string;
+  outras_urls: number;
+  veredito: Veredito;
+  tokens_entrada: number;
+  tokens_saida: number;
+  custo_usd: number;
+  latencia_ms: number;
+}
+
+interface Erro {
+  erro: { codigo: string; mensagem: string };
+}
+```
+
+## Rotas
+
+| Método e caminho           | Corpo                                        | Sucesso                                                | Erros                                                                                                   |
+| -------------------------- | -------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `POST /api/analises`       | `{ "texto": string }` (1 a 5.000 caracteres) | `201` `Analise`                                        | `400 SEM_LINK` (AL-07), `400 TEXTO_LONGO` (AL-08), `503 BANCO_INDISPONIVEL` (HI-04), `500 ERRO_INTERNO` |
+| `GET /api/analises`        | —                                            | `200` `{ "itens": Analise[] }` (últimas 50 do cliente) | `503`                                                                                                   |
+| `GET /api/analises/:id`    | —                                            | `200` `Analise & { "tool_calls": ToolCall[] }`         | `404 NAO_ENCONTRADA`, `503`                                                                             |
+| `DELETE /api/analises/:id` | —                                            | `204`                                                  | `404`, `503`                                                                                            |
+| `GET /api/saude`           | —                                            | `200` `{ "ok": true }`                                 | —                                                                                                       |
+
+Extra (S7/I7): `POST /api/mural/propostas`, `POST /api/mural/publicacoes` (exige `{ "confirmado": true }`), `GET /api/mural`.
+
+## API simulada (para o site antes do backend)
+
+Com `VITE_API_SIMULADA=1`, o `web/` usa respostas fixas em `web/src/api/simulada.ts` com exatamente estes tipos.
+Quando o S3 entrar na `main`, o I3/I4 desliga a simulação; o e2e (I5) roda contra o backend real com `LLM_PROVIDER=falso`.
