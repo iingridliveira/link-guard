@@ -47,11 +47,12 @@ no ADR-0002). Uma mensagem de golpe pode trazer nome, telefone ou outros dados d
 - Manter a **camada gratuita** (b).
 - **Aviso antes de analisar:** o site (tela I3) e a extensão (tela I6), ambos da Ingrid, mostram antes do envio que a mensagem
   é enviada ao Google (Gemini API), que pode usá-la para melhorar seus produtos, e recomendam apagar dados pessoais antes de colar.
-- **Retenção de 30 dias para `texto`:** a coluna `texto` é apagada 30 dias depois da criação da análise; o veredito e o resumo
-  (`resultado_resumo`) ficam. O prazo vem da variável `RETENCAO_TEXTO_DIAS` (padrão `30`, no `.env.example`).
+- **Retenção de 30 dias para `texto`:** a coluna `texto` vira `null` 30 dias depois da criação da análise; o campo `veredito`
+  (`classificacao`, `confianca`, `marca_imitada`, `motivos`, `recomendacao`, `sinais_de_manipulacao`), `url_analisada` e os tool calls
+  ficam. O prazo vem da variável `RETENCAO_TEXTO_DIAS` (padrão `30`, no `.env.example`). Critério: API-11 em `specs/api.md`.
 
 **Consequências:** o backend precisa de uma rotina de limpeza (S2) e de um teste que confira que análises mais antigas que
-`RETENCAO_TEXTO_DIAS` ficam sem `texto` e mantêm veredito e resumo. Se o produto passar a ter usuários reais em volume, a troca
+`RETENCAO_TEXTO_DIAS` ficam com `texto` nulo e mantêm o `veredito` (API-11). Se o produto passar a ter usuários reais em volume, a troca
 para a camada paga é uma decisão nova (atualiza este ADR).
 
 ## Como é garantida

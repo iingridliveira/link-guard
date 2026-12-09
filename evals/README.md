@@ -1,6 +1,6 @@
 # Evals do agente
 
-Rodam com `npm run evals` (e no CI, em todo PR). Usam o **LLM real** configurado por `LLM_PROVIDER`/`LLM_MODEL`,
+Rodam com `npm run evals`: no CI, só em PR que altera `backend/src/agent/**`, e manualmente sob demanda (ADR-0002). Usam o **LLM real** configurado por `LLM_PROVIDER`/`LLM_MODEL`,
 mas as **tools de rede leem fixtures** (`evals/fixtures/`), para o resultado não depender da internet.
 
 Cada caso é um arquivo `evals/casos/Exx-nome.json`:

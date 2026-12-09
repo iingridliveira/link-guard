@@ -1,6 +1,6 @@
 ---
 status: proposed
-date: 2026-12-04
+date: 2026-12-06
 affects: [backend/src/agent/**]
 enforced-by: testes unitários do loop com LLM falso + evals no CI em PR que altera backend/src/agent/** e sob demanda
 ---
