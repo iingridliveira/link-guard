@@ -55,15 +55,31 @@ interface Erro {
 }
 ```
 
+### Códigos de erro
+
+| Status | `codigo`              | Quando                                                                                             |
+| ------ | --------------------- | -------------------------------------------------------------------------------------------------- |
+| `400`  | `CLIENTE_ID_INVALIDO` | `X-Cliente-Id` ausente ou que não é UUID (API-01)                                                  |
+| `400`  | `CORPO_INVALIDO`      | JSON malformado, ou `texto` ausente, vazio ou que não é string                                     |
+| `400`  | `SEM_LINK`            | `texto` válido (string de 1 a 5.000 caracteres) sem nenhuma URL (AL-07); nunca para corpo inválido |
+| `400`  | `TEXTO_LONGO`         | `texto` com mais de 5.000 caracteres (AL-08)                                                       |
+| `404`  | `NAO_ENCONTRADA`      | id inexistente ou de análise de outro cliente (API-03)                                             |
+| `503`  | `BANCO_INDISPONIVEL`  | banco fora do ar (HI-04)                                                                           |
+| `503`  | `LLM_INDISPONIVEL`    | provedor de LLM fora do ar (AG-15)                                                                 |
+| `500`  | `ERRO_INTERNO`        | qualquer falha inesperada                                                                          |
+
 ## Rotas
 
-| Método e caminho           | Corpo                                        | Sucesso                                                | Erros                                                                                                                                   |
-| -------------------------- | -------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/analises`       | `{ "texto": string }` (1 a 5.000 caracteres) | `201` `Analise`                                        | `400 SEM_LINK` (AL-07), `400 TEXTO_LONGO` (AL-08), `503 BANCO_INDISPONIVEL` (HI-04), `503 LLM_INDISPONIVEL` (AG-15), `500 ERRO_INTERNO` |
-| `GET /api/analises`        | —                                            | `200` `{ "itens": Analise[] }` (últimas 50 do cliente) | `503`                                                                                                                                   |
-| `GET /api/analises/:id`    | —                                            | `200` `Analise & { "tool_calls": ToolCall[] }`         | `404 NAO_ENCONTRADA` (também para análise de outro cliente, API-03), `503`                                                              |
-| `DELETE /api/analises/:id` | —                                            | `204`                                                  | `404` (também para análise de outro cliente, API-03), `503`                                                                             |
-| `GET /api/saude`           | —                                            | `200` `{ "ok": true }`                                 | —                                                                                                                                       |
+| Método e caminho           | Corpo                                        | Sucesso                                                | Erros                                                                                                                                                         |
+| -------------------------- | -------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/analises`       | `{ "texto": string }` (1 a 5.000 caracteres) | `201` `Analise`                                        | `400 CORPO_INVALIDO`, `400 SEM_LINK` (AL-07), `400 TEXTO_LONGO` (AL-08), `503 BANCO_INDISPONIVEL` (HI-04), `503 LLM_INDISPONIVEL` (AG-15), `500 ERRO_INTERNO` |
+| `GET /api/analises`        | —                                            | `200` `{ "itens": Analise[] }` (últimas 50 do cliente) | `503 BANCO_INDISPONIVEL`, `500 ERRO_INTERNO`                                                                                                                  |
+| `GET /api/analises/:id`    | —                                            | `200` `Analise & { "tool_calls": ToolCall[] }`         | `404 NAO_ENCONTRADA` (também para análise de outro cliente, API-03), `503 BANCO_INDISPONIVEL`, `500 ERRO_INTERNO`                                             |
+| `DELETE /api/analises/:id` | —                                            | `204`                                                  | `404 NAO_ENCONTRADA` (também para análise de outro cliente, API-03), `503 BANCO_INDISPONIVEL`, `500 ERRO_INTERNO`                                             |
+| `GET /api/saude`           | —                                            | `200` `{ "ok": true }`                                 | —                                                                                                                                                             |
+
+No `POST /api/analises`, a validação do corpo vem antes da busca de URL: corpo que não é JSON válido, ou `texto` ausente,
+vazio ou que não é string, responde `400 CORPO_INVALIDO`. `400 SEM_LINK` vale só para `texto` válido sem nenhuma URL.
 
 Extra (S7/I7): `POST /api/mural/propostas`, `POST /api/mural/publicacoes` (exige `{ "confirmado": true }`), `GET /api/mural`.
 
