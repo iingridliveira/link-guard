@@ -2,7 +2,7 @@
 status: proposed
 date: 2026-12-04
 affects: [backend/src/agent/**]
-enforced-by: testes unitários do loop com LLM falso + evals no CI
+enforced-by: testes unitários do loop com LLM falso + evals no CI em PR que altera backend/src/agent/** e sob demanda
 ---
 
 # ADR-0002 — Provedor de LLM, loop próprio e veredito como tool final
@@ -29,6 +29,18 @@ Loop próprio (2) e veredito pela tool final (b). Provedor padrão: **Gemini API
 pela camada gratuita para desenvolvimento. `LLM_PROVIDER` e `LLM_MODEL` escolhem o adaptador e o modelo; um segundo adaptador
 (OpenAI ou Anthropic) é opcional e só entra se o primeiro der problema.
 
+**Modelo fixo:** `LLM_MODEL=gemini-3.8-flash`, em todos os ambientes (desenvolvimento, CI e produção). Aliases que mudam de destino
+sozinhos, como `gemini-flash-latest`, são **proibidos**: os evals só comparam resultados entre execuções se o modelo for estável.
+Trocar de modelo é uma decisão nova (atualiza este ADR e roda os evals de novo).
+
+**Preço com duas faixas:** o preço pago do `gemini-3.8-flash` **dobra em 01/01/2027** (tabela abaixo). A tabela
+`backend/src/agent/llm/precos.ts` precisa ter as duas faixas (até 31/12/2026 e a partir de 01/01/2027) e escolher a faixa pela data
+da análise, para que o custo estimado no log continue correto depois da virada.
+
+**Quando os evals rodam:** os evals usam LLM real, gastam tokens e exigem a `GEMINI_API_KEY` no CI, por isso **não rodam a cada PR**.
+Rodam no CI só em PR que altera `backend/src/agent/**` (filtro de caminho) e manualmente (`npm run evals` ou disparo manual do
+workflow), como diz o AGENTS.md. O ajuste do `ci.yml` para esse filtro fica para o S5.
+
 ## Dados do provedor (conferidos em 2026-12-06)
 
 | Item                                                           | Valor conferido                                                                                                                                                                                                                                                                                                                    | Fonte                                                                                                                                                   |
@@ -44,8 +56,12 @@ pela camada gratuita para desenvolvimento. `LLM_PROVIDER` e `LLM_MODEL` escolhem
 
 - O loop pode ser testado com um LLM falso (determinístico), inclusive o limite de iterações.
 - Trocar de provedor exige só um novo adaptador.
-- O preço por token fica numa tabela em `backend/src/agent/llm/precos.ts`, usada para o custo estimado no log.
+- O preço por token fica numa tabela em `backend/src/agent/llm/precos.ts`, com as duas faixas de preço do `gemini-3.8-flash`
+  (antes e depois de 01/01/2027), usada para o custo estimado no log.
+- PR que não mexe no agente não consome tokens do LLM no CI.
 
 ## Como é garantida
 
-Teste `loop.test.ts` falha se `loop.ts` importar diretamente um SDK de provedor. Evals rodam no CI a cada PR.
+Teste `loop.test.ts` falha se `loop.ts` importar diretamente um SDK de provedor. Evals rodam no CI em PR que altera
+`backend/src/agent/**` (filtro de caminho, configurado no S5) e manualmente. O `.env.example` e a variável `LLM_MODEL` do CI usam
+`gemini-3.8-flash`, nunca um alias.

@@ -29,8 +29,30 @@ sem rede; só o botão "Analisar com IA" chama a API.
 ## Consequências
 
 - A extensão ganha uma permissão de host, restrita à URL da API.
-- O site e a extensão precisam dizer claramente que o link é enviado para análise.
+- O site e a extensão precisam dizer claramente que a mensagem é enviada para análise (seção Privacidade).
 - O custo mensal depende do número de análises (README, seção de custo).
+
+## Privacidade
+
+**Fato:** no site, a **mensagem inteira** colada pela pessoa (não só o link) é enviada à Gemini API como entrada do agente e fica
+gravada no banco, na coluna `texto` da análise. Na camada gratuita da Gemini API, o Google pode usar o conteúdo enviado para
+melhorar seus produtos ([Rate limits](https://ai.google.dev/gemini-api/docs/rate-limits#current-rate-limits), fonte já registrada
+no ADR-0002). Uma mensagem de golpe pode trazer nome, telefone ou outros dados de quem a recebeu.
+
+**Opções:** (a) camada paga, em que o conteúdo não é usado para melhorar produtos, com custo por análise desde o primeiro uso;
+(b) camada gratuita com aviso explícito ao usuário.
+
+**Decisão:**
+
+- Manter a **camada gratuita** (b).
+- **Aviso antes de analisar:** o site (tela I3) e a extensão (tela I6), ambos da Ingrid, mostram antes do envio que a mensagem
+  é enviada ao Google (Gemini API), que pode usá-la para melhorar seus produtos, e recomendam apagar dados pessoais antes de colar.
+- **Retenção de 30 dias para `texto`:** a coluna `texto` é apagada 30 dias depois da criação da análise; o veredito e o resumo
+  (`resultado_resumo`) ficam. O prazo vem da variável `RETENCAO_TEXTO_DIAS` (padrão `30`, no `.env.example`).
+
+**Consequências:** o backend precisa de uma rotina de limpeza (S2) e de um teste que confira que análises mais antigas que
+`RETENCAO_TEXTO_DIAS` ficam sem `texto` e mantêm veredito e resumo. Se o produto passar a ter usuários reais em volume, a troca
+para a camada paga é uma decisão nova (atualiza este ADR).
 
 ## Como é garantida
 
