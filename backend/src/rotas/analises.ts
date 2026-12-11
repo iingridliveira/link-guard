@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Analisador, ResultadoAnalise } from "../agente/porta.js";
 import type { Repositorio } from "../db/repositorio.js";
 import { ErroApi } from "../erros.js";
+import type { Limitador } from "../limites.js";
 
 export const TEXTO_MAX = 5000;
 export const TIMEOUT_ANALISE_MS = 20_000; // API-06
@@ -11,6 +12,8 @@ export interface DepsAnalises {
   repo: Repositorio;
   analisador: Analisador;
   timeoutMs?: number;
+  /** API-07, API-10. Sem ele não há limite (só testes); o server.ts sempre passa. */
+  limitador?: Limitador;
 }
 
 const CorpoSchema = z.object({ texto: z.string().min(1) });
@@ -51,6 +54,9 @@ export function registrarRotasAnalises(app: FastifyInstance, deps: DepsAnalises)
     if (texto.length > TEXTO_MAX) throw new ErroApi(400, "TEXTO_LONGO"); // AL-08
     const [url, ...outras] = extrairUrls(texto);
     if (url === undefined) throw new ErroApi(400, "SEM_LINK"); // AL-07
+
+    // API-07, API-10: antes de chamar o LLM; só pedidos válidos gastam cota.
+    deps.limitador?.verificar(clienteId, req.ip);
 
     // AG-15, API-06: erro do analisador ou mais de 20 s → 503 e nada gravado.
     const controle = new AbortController();

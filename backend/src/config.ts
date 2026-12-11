@@ -5,12 +5,20 @@ const EnvSchema = z.object({
   HOST: z.string().min(1).default("0.0.0.0"),
   // Origens permitidas no CORS, separadas por vírgula.
   CORS_ORIGENS: z.string().default("http://localhost:5173"),
+  // API-10: análises por minuto por IP e total por dia (todos os clientes).
+  LIMITE_POR_IP_MIN: z.coerce.number().int().min(1).default(20),
+  TETO_DIARIO: z.coerce.number().int().min(1).default(1000),
+  // API-11: dias até apagar o texto das análises.
+  RETENCAO_TEXTO_DIAS: z.coerce.number().int().min(1).default(30),
 });
 
 export interface Config {
   porta: number;
   host: string;
   corsOrigens: string[];
+  limitePorIpMin: number;
+  tetoDiario: number;
+  retencaoTextoDias: number;
 }
 
 export function carregarConfig(env: Record<string, string | undefined> = process.env): Config {
@@ -21,5 +29,8 @@ export function carregarConfig(env: Record<string, string | undefined> = process
     corsOrigens: e.CORS_ORIGENS.split(",")
       .map((o) => o.trim())
       .filter((o) => o.length > 0),
+    limitePorIpMin: e.LIMITE_POR_IP_MIN,
+    tetoDiario: e.TETO_DIARIO,
+    retencaoTextoDias: e.RETENCAO_TEXTO_DIAS,
   };
 }

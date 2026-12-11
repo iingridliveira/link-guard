@@ -3,6 +3,7 @@ import { AnalisadorFalso, AnalisadorIndisponivel } from "./agente/porta.js";
 import { carregarConfig } from "./config.js";
 import { criarBanco } from "./db/cliente.js";
 import { criarRepositorio } from "./db/repositorio.js";
+import { criarLimitador } from "./limites.js";
 import { registrarRotasAnalises } from "./rotas/analises.js";
 
 const config = carregarConfig();
@@ -21,7 +22,15 @@ const analisador =
 
 const app = await buildApp({
   config,
-  registrarRotas: (a) => registrarRotasAnalises(a, { repo, analisador }),
+  registrarRotas: (a) =>
+    registrarRotasAnalises(a, {
+      repo,
+      analisador,
+      limitador: criarLimitador({
+        limitePorIpMin: config.limitePorIpMin,
+        tetoDiario: config.tetoDiario,
+      }),
+    }),
 });
 app.addHook("onClose", async () => {
   await encerrar();
