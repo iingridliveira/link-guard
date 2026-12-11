@@ -18,7 +18,7 @@ export interface DepsAnalises {
 }
 
 const CorpoSchema = z.object({ texto: z.string().min(1) });
-const IdSchema = z.string().uuid();
+const IdSchema = z.uuid();
 const URL_RE = /https?:\/\/[^\s<>"'`]+/gi;
 
 /** API-05: URLs http(s) do texto, na ordem, sem pontuação final colada. */

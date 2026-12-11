@@ -11,7 +11,7 @@ export interface Deps {
   logger?: boolean;
 }
 
-const ClienteIdSchema = z.string().uuid();
+const ClienteIdSchema = z.uuid();
 export const BODY_LIMIT_BYTES = 64 * 1024;
 
 /** API-01: valida o X-Cliente-Id; os handlers usam isto em vez de assumir o tipo do cabeçalho. */
