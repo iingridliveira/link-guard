@@ -1,5 +1,5 @@
 import { buildApp } from "./app.js";
-import { AnalisadorFalso, AnalisadorIndisponivel } from "./agent/porta.js";
+import { escolherAnalisador } from "./agent/provedor.js";
 import { carregarConfig } from "./config.js";
 import { criarBanco } from "./db/cliente.js";
 import { criarRepositorio } from "./db/repositorio.js";
@@ -16,9 +16,13 @@ if (!databaseUrl) {
 const { db, encerrar } = criarBanco(databaseUrl);
 const repo = criarRepositorio(db);
 
-// Sem agente real até o S3: só o provedor "falso" analisa; qualquer outro responde 503 LLM_INDISPONIVEL.
-const analisador =
-  process.env.LLM_PROVIDER === "falso" ? new AnalisadorFalso() : new AnalisadorIndisponivel();
+let analisador;
+try {
+  analisador = escolherAnalisador();
+} catch (err) {
+  console.error(err instanceof Error ? err.message : err);
+  process.exit(1);
+}
 
 const app = await buildApp({
   config,

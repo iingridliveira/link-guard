@@ -18,6 +18,32 @@ export interface DepsAnalises {
 }
 
 const CorpoSchema = z.object({ texto: z.string().min(1) });
+
+// specs/api.md, tipos `Veredito` e `ToolCall`: a saída do analisador é confiada só depois de validada.
+const ResultadoSchema = z.object({
+  veredito: z.object({
+    classificacao: z.enum(["dangerous", "suspicious", "safe", "inconclusive", "refused"]),
+    confianca: z.number().min(0).max(1),
+    marca_imitada: z.string().nullable(),
+    motivos: z.array(z.string()).min(1).max(5),
+    recomendacao: z.string(),
+    sinais_de_manipulacao: z.boolean(),
+  }),
+  tokens_entrada: z.number().int().min(0),
+  tokens_saida: z.number().int().min(0),
+  custo_usd: z.number().min(0),
+  latencia_ms: z.number().min(0),
+  tool_calls: z.array(
+    z.object({
+      ordem: z.number().int(),
+      tool: z.string(),
+      argumentos: z.unknown(),
+      resultado_resumo: z.string().refine((s) => Buffer.byteLength(s, "utf8") <= 2048),
+      ok: z.boolean(),
+      latencia_ms: z.number().min(0),
+    }),
+  ),
+});
 const IdSchema = z.uuid();
 const URL_RE = /https?:\/\/[^\s<>"'`]+/gi;
 
@@ -72,10 +98,13 @@ export function registrarRotasAnalises(app: FastifyInstance, deps: DepsAnalises)
     });
     let resultado: ResultadoAnalise;
     try {
-      resultado = await Promise.race([
+      const bruto = await Promise.race([
         analisador.analisar({ texto, url, outrasUrls: outras.length, signal: controle.signal }),
         limite,
       ]);
+      const valido = ResultadoSchema.safeParse(bruto);
+      if (!valido.success) throw new Error("saída do analisador fora do contrato");
+      resultado = valido.data;
     } catch {
       throw new ErroApi(503, "LLM_INDISPONIVEL");
     } finally {

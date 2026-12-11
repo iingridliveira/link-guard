@@ -57,13 +57,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     }
     const status = err.statusCode;
     if (status === 413) {
-      return reply.code(400).send({
-        erro: {
-          codigo: "CORPO_INVALIDO",
-          mensagem:
-            "O pedido é grande demais. Envie apenas o texto da mensagem (até 5.000 caracteres).",
-        },
-      });
+      return reply.code(400).send(corpoErro("TEXTO_LONGO")); // AL-08
     }
     if (status !== undefined && status >= 400 && status < 500) {
       return reply.code(400).send(corpoErro("CORPO_INVALIDO"));

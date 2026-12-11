@@ -106,14 +106,63 @@ describe("endurecimento (S2-fix-1)", () => {
     expect(lista.statusCode).toBe(400);
   });
 
-  it("API-02: corpo acima de 64 KB vira 400 CORPO_INVALIDO com mensagem clara", async () => {
+  it("AL-08: corpo acima de 64 KB vira 400 TEXTO_LONGO", async () => {
     const analisador = espiao();
     const app = await criar(analisador);
     const res = await post(app, randomUUID(), { texto: "a".repeat(70 * 1024) });
     expect(res.statusCode).toBe(400);
     const corpo = ErroSchema.parse(res.json());
-    expect(corpo.erro.codigo).toBe("CORPO_INVALIDO");
+    expect(corpo.erro.codigo).toBe("TEXTO_LONGO");
     expect(analisador.chamadas).toBe(0);
+  });
+});
+
+describe("saída do analisador validada (S2-fix-4)", () => {
+  const valido = () =>
+    new AnalisadorFalso().analisar({
+      texto: TEXTO,
+      url: "https://banco-falso.example/login",
+      outrasUrls: 0,
+      signal: new AbortController().signal,
+    });
+
+  it.each([
+    ["confianca acima de 1", (r: ResultadoAnalise) => (r.veredito.confianca = 1.5)],
+    ["confianca negativa", (r: ResultadoAnalise) => (r.veredito.confianca = -0.1)],
+    ["motivos vazio", (r: ResultadoAnalise) => (r.veredito.motivos = [])],
+    ["mais de 5 motivos", (r: ResultadoAnalise) => (r.veredito.motivos = Array(6).fill("x"))],
+    [
+      "resultado_resumo acima de 2 KB",
+      (r: ResultadoAnalise) =>
+        (r.tool_calls = [
+          {
+            ordem: 1,
+            tool: "t",
+            argumentos: {},
+            resultado_resumo: "a".repeat(2049),
+            ok: true,
+            latencia_ms: 1,
+          },
+        ]),
+    ],
+  ])("AG-15: %s → 503 LLM_INDISPONIVEL e nada gravado", async (_nome, estraga) => {
+    const cliente = randomUUID();
+    const app = await criar({
+      analisar: async () => {
+        const r = await valido();
+        estraga(r);
+        return r;
+      },
+    });
+    const res = await post(app, cliente, { texto: TEXTO });
+    expect(res.statusCode).toBe(503);
+    expect(ErroSchema.parse(res.json()).erro.codigo).toBe("LLM_INDISPONIVEL");
+    const lista = await app.inject({
+      method: "GET",
+      url: "/api/analises",
+      headers: { "x-cliente-id": cliente },
+    });
+    expect(lista.json().itens).toEqual([]);
   });
 });
 
@@ -199,7 +248,9 @@ describe("POST /api/analises", () => {
     for (const texto of ["oi, tudo bem?", "ftp://a.example/x", "www.banco.example sem esquema"]) {
       const res = await post(app, randomUUID(), { texto });
       expect(res.statusCode).toBe(400);
-      expect(ErroSchema.parse(res.json()).erro.codigo).toBe("SEM_LINK");
+      const corpo = ErroSchema.parse(res.json());
+      expect(corpo.erro.codigo).toBe("SEM_LINK");
+      expect(corpo.erro.mensagem).toBe("Não encontrei nenhum link para analisar.");
     }
     expect(analisador.chamadas).toBe(0);
   });

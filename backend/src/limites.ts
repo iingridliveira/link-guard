@@ -79,17 +79,18 @@ export function criarLimitador(opcoes: OpcoesLimitador): Limitador {
         porIp.varrer(agora);
       }
 
-      // Teto diário: análises gravadas desde 00:00 UTC, contadas no banco (sobrevive a reinício).
-      const dia = Math.floor(agora / DIA_MS);
-      if ((await opcoes.contarDoDia(new Date(dia * DIA_MS))) >= opcoes.tetoDiario) {
-        limitar(((dia + 1) * DIA_MS - agoraFn()) / 1000);
-      }
-
+      // Limites em memória primeiro: barato, e quem estoura não gera consulta ao banco.
       // Confere os dois antes de registrar: pedido recusado não consome nenhum contador.
       const esperaCliente = porCliente.espera(clienteId, agora);
       if (esperaCliente > 0) limitar(esperaCliente);
       const esperaIp = porIp.espera(ip, agora);
       if (esperaIp > 0) limitar(esperaIp);
+
+      // Teto diário: análises gravadas desde 00:00 UTC, contadas no banco (sobrevive a reinício).
+      const dia = Math.floor(agora / DIA_MS);
+      if ((await opcoes.contarDoDia(new Date(dia * DIA_MS))) >= opcoes.tetoDiario) {
+        limitar(((dia + 1) * DIA_MS - agoraFn()) / 1000);
+      }
 
       porCliente.registrar(clienteId, agora);
       porIp.registrar(ip, agora);

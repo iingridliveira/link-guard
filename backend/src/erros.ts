@@ -15,7 +15,7 @@ export const MENSAGENS: Record<CodigoErro, string> = {
   CLIENTE_ID_INVALIDO:
     "Identificador do cliente ausente ou inválido. Recarregue a página e tente de novo.",
   CORPO_INVALIDO: "Não foi possível ler o pedido. Confira o texto enviado e tente de novo.",
-  SEM_LINK: "Não encontramos nenhum link no texto. Cole a mensagem completa, com o link.",
+  SEM_LINK: "Não encontrei nenhum link para analisar.",
   TEXTO_LONGO: "O texto é longo demais. Envie até 5.000 caracteres.",
   NAO_ENCONTRADA: "Não encontramos o que você procurou.",
   LIMITE_EXCEDIDO: "Muitos pedidos em pouco tempo. Aguarde um instante e tente de novo.",

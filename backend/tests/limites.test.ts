@@ -126,6 +126,27 @@ describe("limites de uso", () => {
     expect((await post(randomUUID(), "10.0.0.3")).statusCode).toBe(201);
   });
 
+  it("API-07: cliente acima do limite em memória é recusado sem consultar o banco", async () => {
+    let consultas = 0;
+    const limitador = criarLimitador({
+      limitePorClienteMin: 1,
+      limitePorIpMin: 100,
+      tetoDiario: 1000,
+      contarDoDia: async () => {
+        consultas++;
+        return 0;
+      },
+      agora: () => 1_000_000,
+    });
+    const cliente = randomUUID();
+    await limitador.verificar(cliente, "10.0.0.1");
+    expect(consultas).toBe(1);
+    await expect(limitador.verificar(cliente, "10.0.0.1")).rejects.toMatchObject({ status: 429 });
+    expect(consultas).toBe(1);
+    await expect(limitador.verificar(randomUUID(), "10.0.0.1")).resolves.toBeUndefined();
+    expect(consultas).toBe(2);
+  });
+
   it("API-07: só o POST conta; GET não é limitado", async () => {
     const { app, post } = await montar({ LIMITE_POR_IP_MIN: "1000" });
     const cliente = randomUUID();
