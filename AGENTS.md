@@ -6,6 +6,7 @@ Fonte única: o `CLAUDE.md` só importa este arquivo. Mantenha os comandos abaix
 ## O produto
 
 Link Guard protege contra links falsos de três formas:
+
 1. **Extensão** (Manifest V3): analisa os links de cada página com heurísticas locais e destaca os suspeitos.
 2. **Site**: a pessoa cola uma mensagem suspeita (WhatsApp, SMS, e-mail) e recebe um veredito explicado.
 3. **Agente no backend**: para casos duvidosos, um agente com tools (regras do analyzer, RDAP, Certificate Transparency,
@@ -51,8 +52,6 @@ specs/  docs/           specs EARS, ADRs, dor, backlog, guia da Ingrid
 .agents/                skills, subagentes e hook (o Claude Code enxerga via symlink em .claude/)
 ```
 
-> Até o PR I1 entrar, o código da extensão ainda está na raiz (`src/`, `tests/`, `manifest.json`).
-
 ## Regras do analyzer (vindas do CLAUDE.md original da Ingrid)
 
 - **Nunca** misture heurística de detecção com código que depende do DOM ou de `chrome.*`. Toda heurística nova entra no analyzer como
@@ -92,21 +91,21 @@ specs/  docs/           specs EARS, ADRs, dor, backlog, guia da Ingrid
 
 ## Skills e subagentes (`.agents/`)
 
-| Tipo | Nome | Use quando |
-|---|---|---|
-| skill | `executar-etapa` | `/executar-etapa I3` executa uma etapa do backlog até o PR aberto; `/executar-etapa I3 revisao` responde a revisão; `/executar-etapa revisar 12` revisa o PR #12 da outra pessoa |
-| skill | `escrever-spec` | feature sem spec, critério ambíguo, etapa que pede specs (EARS com IDs) |
-| skill | `tdd` | qualquer lógica nova ou bug: teste vermelho → verde → refatora |
-| skill | `verify-change` | ao terminar qualquer mudança e quando Husky/CI falhar |
-| skill | `write-adr` | dependência nova, troca de provedor/modelo, deploy, mudança de fronteira |
-| skill | `nova-tool` | criar ou alterar uma tool do agente (entra no S3) |
-| skill | `fastify-best-practices` | rotas, plugins, validação e erros no `backend/` |
-| skill | `security-and-hardening` | entrada do usuário, tools de rede, prompt injection, segredos (S2, S4, S7) |
-| skill | `frontend-ui-engineering` | telas do `web/` e popup da extensão: acessível, responsivo, estados de carregamento e erro |
-| skill | `setup-pre-commit` | configurar Husky e lint-staged (S0) |
-| subagente | `verifier` | antes de abrir PR (não edita nada) |
-| subagente | `reviewer` | revisão adversarial do diff contra spec e ADRs |
-| subagente | `escritor-de-testes` | testes antes do código; todo e2e |
+| Tipo      | Nome                      | Use quando                                                                                                                                                                       |
+| --------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| skill     | `executar-etapa`          | `/executar-etapa I3` executa uma etapa do backlog até o PR aberto; `/executar-etapa I3 revisao` responde a revisão; `/executar-etapa revisar 12` revisa o PR #12 da outra pessoa |
+| skill     | `escrever-spec`           | feature sem spec, critério ambíguo, etapa que pede specs (EARS com IDs)                                                                                                          |
+| skill     | `tdd`                     | qualquer lógica nova ou bug: teste vermelho → verde → refatora                                                                                                                   |
+| skill     | `verify-change`           | ao terminar qualquer mudança e quando Husky/CI falhar                                                                                                                            |
+| skill     | `write-adr`               | dependência nova, troca de provedor/modelo, deploy, mudança de fronteira                                                                                                         |
+| skill     | `nova-tool`               | criar ou alterar uma tool do agente (entra no S3)                                                                                                                                |
+| skill     | `fastify-best-practices`  | rotas, plugins, validação e erros no `backend/`                                                                                                                                  |
+| skill     | `security-and-hardening`  | entrada do usuário, tools de rede, prompt injection, segredos (S2, S4, S7)                                                                                                       |
+| skill     | `frontend-ui-engineering` | telas do `web/` e popup da extensão: acessível, responsivo, estados de carregamento e erro                                                                                       |
+| skill     | `setup-pre-commit`        | configurar Husky e lint-staged (S0)                                                                                                                                              |
+| subagente | `verifier`                | antes de abrir PR (não edita nada)                                                                                                                                               |
+| subagente | `reviewer`                | revisão adversarial do diff contra spec e ADRs                                                                                                                                   |
+| subagente | `escritor-de-testes`      | testes antes do código; todo e2e                                                                                                                                                 |
 
 Cite no corpo do PR quais skills e subagentes foram usados.
 
