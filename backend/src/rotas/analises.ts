@@ -1,0 +1,112 @@
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import type { Analisador, ResultadoAnalise } from "../agente/porta.js";
+import type { Repositorio } from "../db/repositorio.js";
+import { ErroApi } from "../erros.js";
+
+export const TEXTO_MAX = 5000;
+export const TIMEOUT_ANALISE_MS = 20_000; // API-06
+
+export interface DepsAnalises {
+  repo: Repositorio;
+  analisador: Analisador;
+  timeoutMs?: number;
+}
+
+const CorpoSchema = z.object({ texto: z.string().min(1) });
+const IdSchema = z.string().uuid();
+const URL_RE = /https?:\/\/[^\s<>"'`]+/gi;
+
+/** API-05: URLs http(s) do texto, na ordem, sem pontuação final colada. */
+export function extrairUrls(texto: string): string[] {
+  return (texto.match(URL_RE) ?? [])
+    .map((u) => u.replace(/[.,;:!?)\]}]+$/, ""))
+    .filter((u) => {
+      try {
+        return new URL(u).hostname.length > 0;
+      } catch {
+        return false;
+      }
+    });
+}
+
+/** HI-04: qualquer falha ao falar com o banco vira 503 BANCO_INDISPONIVEL. */
+async function comBanco<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch {
+    throw new ErroApi(503, "BANCO_INDISPONIVEL");
+  }
+}
+
+export function registrarRotasAnalises(app: FastifyInstance, deps: DepsAnalises): void {
+  const { repo, analisador } = deps;
+  const timeoutMs = deps.timeoutMs ?? TIMEOUT_ANALISE_MS;
+
+  app.post("/api/analises", async (req, reply) => {
+    const clienteId = req.headers["x-cliente-id"] as string;
+    const corpo = CorpoSchema.safeParse(req.body);
+    if (!corpo.success) throw new ErroApi(400, "CORPO_INVALIDO");
+    const texto = corpo.data.texto;
+    if (texto.length > TEXTO_MAX) throw new ErroApi(400, "TEXTO_LONGO"); // AL-08
+    const [url, ...outras] = extrairUrls(texto);
+    if (url === undefined) throw new ErroApi(400, "SEM_LINK"); // AL-07
+
+    // AG-15, API-06: erro do analisador ou mais de 20 s → 503 e nada gravado.
+    const controle = new AbortController();
+    let timer: NodeJS.Timeout | undefined;
+    const limite = new Promise<never>((_, rejeitar) => {
+      timer = setTimeout(() => {
+        controle.abort();
+        rejeitar(new Error("tempo esgotado"));
+      }, timeoutMs);
+    });
+    let resultado: ResultadoAnalise;
+    try {
+      resultado = await Promise.race([
+        analisador.analisar({ texto, url, outrasUrls: outras.length, signal: controle.signal }),
+        limite,
+      ]);
+    } catch {
+      throw new ErroApi(503, "LLM_INDISPONIVEL");
+    } finally {
+      clearTimeout(timer);
+    }
+
+    const analise = await comBanco(() =>
+      repo.criar(clienteId, {
+        ...resultado,
+        texto,
+        url_analisada: url,
+        outras_urls: outras.length,
+      }),
+    );
+    // A resposta do POST é `Analise`, sem os tool calls.
+    const semToolCalls: Partial<typeof analise> = { ...analise };
+    delete semToolCalls.tool_calls;
+    return reply.code(201).send(semToolCalls);
+  });
+
+  app.get("/api/analises", async (req) => {
+    const clienteId = req.headers["x-cliente-id"] as string;
+    return { itens: await comBanco(() => repo.listar(clienteId)) };
+  });
+
+  app.get("/api/analises/:id", async (req) => {
+    const clienteId = req.headers["x-cliente-id"] as string;
+    const id = IdSchema.safeParse((req.params as { id: string }).id);
+    if (!id.success) throw new ErroApi(404, "NAO_ENCONTRADA");
+    const analise = await comBanco(() => repo.buscar(clienteId, id.data));
+    if (!analise) throw new ErroApi(404, "NAO_ENCONTRADA"); // API-03
+    return analise;
+  });
+
+  app.delete("/api/analises/:id", async (req, reply) => {
+    const clienteId = req.headers["x-cliente-id"] as string;
+    const id = IdSchema.safeParse((req.params as { id: string }).id);
+    if (!id.success) throw new ErroApi(404, "NAO_ENCONTRADA");
+    const apagou = await comBanco(() => repo.apagar(clienteId, id.data));
+    if (!apagou) throw new ErroApi(404, "NAO_ENCONTRADA"); // API-03, HI-06
+    return reply.code(204).send();
+  });
+}
