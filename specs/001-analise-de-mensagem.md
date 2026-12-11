@@ -18,4 +18,4 @@
 | AL-08 | Se o texto tiver mais de 5.000 caracteres, então o backend deve responder 400 sem chamar o LLM.                                                                                               |
 | AL-09 | Se a URL apontar para `localhost`, IP privado, IP de link-local ou porta diferente de 80/443, então o sistema deve recusar a análise de página sem acessá-la e explicar o motivo.             |
 | AL-10 | Se a análise falhar por erro interno, então o frontend deve mostrar uma mensagem de erro com a opção "Tentar de novo", sem perder o texto digitado.                                           |
-| AL-11 | O sistema deve concluir 95% das análises em até 25 segundos.                                                                                                                                  |
+| AL-11 | O sistema deve concluir 95% das análises em até 15 segundos, abaixo do corte de 20 s da API-06, medido pela latência registrada no runner dos evals (`npm run evals`).                        |
