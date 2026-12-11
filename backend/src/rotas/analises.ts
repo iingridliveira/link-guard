@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Analisador, ResultadoAnalise } from "../agente/porta.js";
 import type { Repositorio } from "../db/repositorio.js";
+import { clienteIdDe } from "../app.js";
 import { ErroApi } from "../erros.js";
 import type { Limitador } from "../limites.js";
 
@@ -37,7 +38,8 @@ export function extrairUrls(texto: string): string[] {
 async function comBanco<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
-  } catch {
+  } catch (err) {
+    if (err instanceof ErroApi) throw err; // ex.: 429 do limitador
     throw new ErroApi(503, "BANCO_INDISPONIVEL");
   }
 }
@@ -47,7 +49,7 @@ export function registrarRotasAnalises(app: FastifyInstance, deps: DepsAnalises)
   const timeoutMs = deps.timeoutMs ?? TIMEOUT_ANALISE_MS;
 
   app.post("/api/analises", async (req, reply) => {
-    const clienteId = req.headers["x-cliente-id"] as string;
+    const clienteId = clienteIdDe(req);
     const corpo = CorpoSchema.safeParse(req.body);
     if (!corpo.success) throw new ErroApi(400, "CORPO_INVALIDO");
     const texto = corpo.data.texto;
@@ -56,7 +58,8 @@ export function registrarRotasAnalises(app: FastifyInstance, deps: DepsAnalises)
     if (url === undefined) throw new ErroApi(400, "SEM_LINK"); // AL-07
 
     // API-07, API-10: antes de chamar o LLM; só pedidos válidos gastam cota.
-    deps.limitador?.verificar(clienteId, req.ip);
+    const limitador = deps.limitador;
+    if (limitador) await comBanco(() => limitador.verificar(clienteId, req.ip));
 
     // AG-15, API-06: erro do analisador ou mais de 20 s → 503 e nada gravado.
     const controle = new AbortController();
@@ -94,12 +97,12 @@ export function registrarRotasAnalises(app: FastifyInstance, deps: DepsAnalises)
   });
 
   app.get("/api/analises", async (req) => {
-    const clienteId = req.headers["x-cliente-id"] as string;
+    const clienteId = clienteIdDe(req);
     return { itens: await comBanco(() => repo.listar(clienteId)) };
   });
 
   app.get("/api/analises/:id", async (req) => {
-    const clienteId = req.headers["x-cliente-id"] as string;
+    const clienteId = clienteIdDe(req);
     const id = IdSchema.safeParse((req.params as { id: string }).id);
     if (!id.success) throw new ErroApi(404, "NAO_ENCONTRADA");
     const analise = await comBanco(() => repo.buscar(clienteId, id.data));
@@ -108,7 +111,7 @@ export function registrarRotasAnalises(app: FastifyInstance, deps: DepsAnalises)
   });
 
   app.delete("/api/analises/:id", async (req, reply) => {
-    const clienteId = req.headers["x-cliente-id"] as string;
+    const clienteId = clienteIdDe(req);
     const id = IdSchema.safeParse((req.params as { id: string }).id);
     if (!id.success) throw new ErroApi(404, "NAO_ENCONTRADA");
     const apagou = await comBanco(() => repo.apagar(clienteId, id.data));

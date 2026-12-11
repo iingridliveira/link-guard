@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { analises, toolCalls } from "./schema.js";
 import type * as schema from "./schema.js";
@@ -165,6 +165,15 @@ export function criarRepositorio(db: Banco) {
         .where(inArray(toolCalls.analiseId, [linha.id]))
         .orderBy(toolCalls.ordem);
       return { ...paraAnalise(linha), tool_calls: calls.map(paraToolCall) };
+    },
+
+    /** API-10: quantas análises (de todos os clientes) foram criadas desde `desde`. */
+    async contarDesde(desde: Date): Promise<number> {
+      const [linha] = await db
+        .select({ total: count() })
+        .from(analises)
+        .where(gte(analises.criadaEm, desde));
+      return Number(linha?.total ?? 0);
     },
 
     /** HI-06: apaga (tool calls vão em cascata). Devolve false se não for do cliente. */

@@ -12,9 +12,23 @@ export interface Deps {
 }
 
 const ClienteIdSchema = z.string().uuid();
+export const BODY_LIMIT_BYTES = 64 * 1024;
+
+/** API-01: valida o X-Cliente-Id; os handlers usam isto em vez de assumir o tipo do cabeçalho. */
+export function clienteIdDe(req: { headers: Record<string, unknown> }): string {
+  const r = ClienteIdSchema.safeParse(req.headers["x-cliente-id"]);
+  if (!r.success) throw new ErroApi(400, "CLIENTE_ID_INVALIDO");
+  return r.data;
+}
 
 export async function buildApp(deps: Deps): Promise<FastifyInstance> {
-  const app = Fastify({ logger: deps.logger ?? true });
+  // 0 = desligado: X-Forwarded-For ignorado. N = confia em N saltos (mesma semântica do número no proxy-addr).
+  const saltos = deps.config.trustProxy;
+  const app = Fastify({
+    logger: deps.logger ?? true,
+    bodyLimit: BODY_LIMIT_BYTES,
+    trustProxy: saltos > 0 ? (_endereco: string, i: number) => i < saltos : false,
+  });
 
   await app.register(cors, {
     origin: deps.config.corsOrigens,
@@ -26,11 +40,10 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   // API-01: X-Cliente-Id UUID em toda rota /api/*, menos saúde, OPTIONS e rota inexistente (API-04).
   app.addHook("onRequest", async (req) => {
     if (req.method === "OPTIONS" || req.is404) return;
-    const caminho = req.url.split("?")[0] ?? "";
-    if (!caminho.startsWith("/api/") || caminho === "/api/saude") return;
-    if (!ClienteIdSchema.safeParse(req.headers["x-cliente-id"]).success) {
-      throw new ErroApi(400, "CLIENTE_ID_INVALIDO");
-    }
+    // Usa o padrão da rota já resolvida, não a URL crua (que pode vir codificada: /%61pi/...).
+    const rota = req.routeOptions.url ?? "";
+    if (!rota.startsWith("/api/") || rota === "/api/saude") return;
+    clienteIdDe(req);
   });
 
   app.setNotFoundHandler(async (_req, reply) => {
@@ -43,6 +56,15 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
       return reply.code(err.status).headers(err.cabecalhos).send(corpoErro(err.codigo));
     }
     const status = err.statusCode;
+    if (status === 413) {
+      return reply.code(400).send({
+        erro: {
+          codigo: "CORPO_INVALIDO",
+          mensagem:
+            "O pedido é grande demais. Envie apenas o texto da mensagem (até 5.000 caracteres).",
+        },
+      });
+    }
     if (status !== undefined && status >= 400 && status < 500) {
       return reply.code(400).send(corpoErro("CORPO_INVALIDO"));
     }

@@ -29,6 +29,7 @@ const app = await buildApp({
       limitador: criarLimitador({
         limitePorIpMin: config.limitePorIpMin,
         tetoDiario: config.tetoDiario,
+        contarDoDia: (desde) => repo.contarDesde(desde),
       }),
     }),
 });

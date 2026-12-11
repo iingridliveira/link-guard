@@ -9,13 +9,15 @@ export interface OpcoesLimitador {
   limitePorClienteMin?: number;
   limitePorIpMin: number;
   tetoDiario: number;
+  /** Quantas análises foram criadas (todos os clientes) desde o instante dado; vem do banco. */
+  contarDoDia: (desde: Date) => Promise<number>;
   /** Relógio injetável (ms desde a época), para testes sem esperar tempo real. */
   agora?: () => number;
 }
 
 export interface Limitador {
   /** Registra um pedido de análise; lança 429 LIMITE_EXCEDIDO com Retry-After se passar de algum limite. */
-  verificar(clienteId: string, ip: string): void;
+  verificar(clienteId: string, ip: string): Promise<void>;
 }
 
 function limitar(segundos: number): never {
@@ -65,27 +67,25 @@ export function criarLimitador(opcoes: OpcoesLimitador): Limitador {
   const agoraFn = opcoes.agora ?? Date.now;
   const porCliente = new JanelaPorChave(opcoes.limitePorClienteMin ?? LIMITE_POR_CLIENTE_MIN);
   const porIp = new JanelaPorChave(opcoes.limitePorIpMin);
-  let dia = Math.floor(agoraFn() / DIA_MS);
-  let totalDoDia = 0;
   let ultimaVarredura = agoraFn();
 
   return {
-    verificar(clienteId, ip) {
+    async verificar(clienteId, ip) {
       const agora = agoraFn();
 
-      const diaAtual = Math.floor(agora / DIA_MS);
-      if (diaAtual !== dia) {
-        dia = diaAtual;
-        totalDoDia = 0;
-      }
       if (agora - ultimaVarredura >= JANELA_MS) {
         ultimaVarredura = agora;
         porCliente.varrer(agora);
         porIp.varrer(agora);
       }
 
-      // Confere tudo antes de registrar: pedido recusado não consome nenhum contador.
-      if (totalDoDia >= opcoes.tetoDiario) limitar(((dia + 1) * DIA_MS - agora) / 1000);
+      // Teto diário: análises gravadas desde 00:00 UTC, contadas no banco (sobrevive a reinício).
+      const dia = Math.floor(agora / DIA_MS);
+      if ((await opcoes.contarDoDia(new Date(dia * DIA_MS))) >= opcoes.tetoDiario) {
+        limitar(((dia + 1) * DIA_MS - agoraFn()) / 1000);
+      }
+
+      // Confere os dois antes de registrar: pedido recusado não consome nenhum contador.
       const esperaCliente = porCliente.espera(clienteId, agora);
       if (esperaCliente > 0) limitar(esperaCliente);
       const esperaIp = porIp.espera(ip, agora);
@@ -93,7 +93,6 @@ export function criarLimitador(opcoes: OpcoesLimitador): Limitador {
 
       porCliente.registrar(clienteId, agora);
       porIp.registrar(ip, agora);
-      totalDoDia++;
     },
   };
 }

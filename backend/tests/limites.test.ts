@@ -31,6 +31,10 @@ afterAll(async () => {
   await pg.close();
 });
 
+function inicioDoDiaUtc(ms: number): Date {
+  return new Date(Math.floor(ms / 86_400_000) * 86_400_000);
+}
+
 function espiao(): Analisador & { chamadas: number } {
   const real = new AnalisadorFalso();
   const e = {
@@ -47,7 +51,7 @@ const TEXTO = "Confirme em https://banco-falso.example/login agora";
 
 async function montar(env: Record<string, string>) {
   const config = carregarConfig(env);
-  const relogio = { agora: 1_700_000_000_000 };
+  const relogio = { agora: Date.now() };
   const analisador = espiao();
   const app = await buildApp({
     config,
@@ -59,15 +63,16 @@ async function montar(env: Record<string, string>) {
         limitador: criarLimitador({
           limitePorIpMin: config.limitePorIpMin,
           tetoDiario: config.tetoDiario,
+          contarDoDia: (desde) => repo.contarDesde(desde),
           agora: () => relogio.agora,
         }),
       }),
   });
-  const post = (cliente: string, ip = "10.0.0.1") =>
+  const post = (cliente: string, ip = "10.0.0.1", extras: Record<string, string> = {}) =>
     app.inject({
       method: "POST",
       url: "/api/analises",
-      headers: { "x-cliente-id": cliente },
+      headers: { "x-cliente-id": cliente, ...extras },
       remoteAddress: ip,
       payload: { texto: TEXTO },
     });
@@ -108,7 +113,8 @@ describe("limites de uso", () => {
   });
 
   it("API-10: com o teto diário atingido, outro IP recebe 429 com Retry-After e o LLM não é chamado", async () => {
-    const { post, analisador, relogio } = await montar({ TETO_DIARIO: "2" });
+    const base = await repo.contarDesde(inicioDoDiaUtc(Date.now()));
+    const { post, analisador, relogio } = await montar({ TETO_DIARIO: String(base + 2) });
     expect((await post(randomUUID(), "10.0.0.1")).statusCode).toBe(201);
     expect((await post(randomUUID(), "10.0.0.2")).statusCode).toBe(201);
     const res = await post(randomUUID(), "10.0.0.3");
@@ -132,12 +138,27 @@ describe("limites de uso", () => {
     expect(res.statusCode).toBe(200);
   });
 
-  it("API-10: pedidos recusados por limite não consomem o teto diário", () => {
-    const relogio = { agora: 0 };
-    const l = criarLimitador({ limitePorIpMin: 1000, tetoDiario: 11, agora: () => relogio.agora });
-    const c = "c";
-    for (let i = 0; i < 10; i++) l.verificar(c, "ip");
-    for (let i = 0; i < 5; i++) expect(() => l.verificar(c, "ip")).toThrow();
-    expect(() => l.verificar("outro", "ip")).not.toThrow(); // 11º aceito, teto intacto
+  it("API-10: o teto diário vem do banco (análises desde 00:00 UTC), não de memória", async () => {
+    const base = await repo.contarDesde(inicioDoDiaUtc(Date.now()));
+    // Duas instâncias do limitador (como após reiniciar o processo) enxergam o mesmo teto.
+    const a = await montar({ TETO_DIARIO: String(base + 1) });
+    expect((await a.post(randomUUID())).statusCode).toBe(201);
+    const b = await montar({ TETO_DIARIO: String(base + 1) });
+    expect((await b.post(randomUUID(), "10.0.0.9")).statusCode).toBe(429);
+    expect(b.analisador.chamadas).toBe(0);
+  });
+
+  it("API-10: com TRUST_PROXY=1 o IP de X-Forwarded-For entra no limite; com 0 é ignorado", async () => {
+    const xff = (ip: string) => ({ "x-forwarded-for": ip });
+    const com = await montar({ LIMITE_POR_IP_MIN: "2", TRUST_PROXY: "1" });
+    expect((await com.post(randomUUID(), "10.0.0.1", xff("203.0.113.5"))).statusCode).toBe(201);
+    expect((await com.post(randomUUID(), "10.0.0.1", xff("203.0.113.5"))).statusCode).toBe(201);
+    expect((await com.post(randomUUID(), "10.0.0.1", xff("203.0.113.5"))).statusCode).toBe(429);
+    expect((await com.post(randomUUID(), "10.0.0.1", xff("203.0.113.6"))).statusCode).toBe(201);
+
+    const sem = await montar({ LIMITE_POR_IP_MIN: "2" });
+    expect((await sem.post(randomUUID(), "10.0.0.1", xff("203.0.113.5"))).statusCode).toBe(201);
+    expect((await sem.post(randomUUID(), "10.0.0.1", xff("203.0.113.6"))).statusCode).toBe(201);
+    expect((await sem.post(randomUUID(), "10.0.0.1", xff("203.0.113.7"))).statusCode).toBe(429);
   });
 });

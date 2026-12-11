@@ -77,6 +77,33 @@ function post(app: App, cliente: string, corpo: unknown) {
 
 const TEXTO = "Seu pix caiu, confirme em https://banco-falso.example/login agora";
 
+describe("endurecimento (S2-fix-1)", () => {
+  it("API-01: caminho codificado não pula o X-Cliente-Id", async () => {
+    const analisador = espiao();
+    const app = await criar(analisador);
+    const res = await app.inject({
+      method: "POST",
+      url: "/%61pi/analises",
+      payload: { texto: TEXTO },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().erro.codigo).toBe("CLIENTE_ID_INVALIDO");
+    expect(analisador.chamadas).toBe(0);
+    const lista = await app.inject({ method: "GET", url: "/%61pi/analises" });
+    expect(lista.statusCode).toBe(400);
+  });
+
+  it("API-02: corpo acima de 64 KB vira 400 CORPO_INVALIDO com mensagem clara", async () => {
+    const analisador = espiao();
+    const app = await criar(analisador);
+    const res = await post(app, randomUUID(), { texto: "a".repeat(70 * 1024) });
+    expect(res.statusCode).toBe(400);
+    const corpo = ErroSchema.parse(res.json());
+    expect(corpo.erro.codigo).toBe("CORPO_INVALIDO");
+    expect(analisador.chamadas).toBe(0);
+  });
+});
+
 describe("POST /api/analises", () => {
   it("API-05: devolve 201 com url_analisada = primeira URL e outras_urls = contagem das demais", async () => {
     const app = await criar(new AnalisadorFalso());
