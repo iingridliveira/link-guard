@@ -1,4 +1,4 @@
-import type { LinkAnalysisResult } from "../analyzer";
+import type { LinkAnalysisResult } from "@link-guard/analyzer";
 
 function render(results: LinkAnalysisResult[]): void {
   const summary = document.getElementById("summary")!;
@@ -28,11 +28,10 @@ chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
     { type: "LINK_GUARD_REQUEST_SCAN" },
     (response: { count: number; results: LinkAnalysisResult[] } | undefined) => {
       if (chrome.runtime.lastError || !response) {
-        document.getElementById("summary")!.textContent =
-          "Não foi possível escanear esta página.";
+        document.getElementById("summary")!.textContent = "Não foi possível escanear esta página.";
         return;
       }
       render(response.results);
-    }
+    },
   );
 });

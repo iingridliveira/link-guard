@@ -11,16 +11,16 @@ explica, em linguagem simples, se o link é golpe, por quê e o que fazer.
 
 ## Equipe e quem fez o quê
 
-| Parte | Dona/dono | Etapas (PRs) |
-|---|---|---|
-| Regras de detecção (`packages/analyzer`), catálogo de marcas | **Ingrid Oliveira** ([@iingridliveira](https://github.com/iingridliveira)) | I1, I2 |
-| Extensão de navegador | **Ingrid Oliveira** | versão inicial, I1, I6 |
-| Site: análise, histórico, mural; e2e | **Ingrid Oliveira** | I3, I4, I5, I7 |
-| Evidência da dor e specs do usuário | **Ingrid Oliveira** (entrevistas com o Samuel) | I0 |
-| Harness: Husky, CI, revisão por agente, proteção da main | **Samuel** ([PREENCHER usuário]) | S0 |
-| Backend, banco e deploy do backend | **Samuel** | S2, S6 |
-| Agente: loop, tools, prompts, evals, teste de prompt injection | **Samuel** | S1, S3, S4, S5 |
-| README, vídeo de pitch | os dois | — |
+| Parte                                                          | Dona/dono                                                                  | Etapas (PRs)           |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------- | ---------------------- |
+| Regras de detecção (`packages/analyzer`), catálogo de marcas   | **Ingrid Oliveira** ([@iingridliveira](https://github.com/iingridliveira)) | I1, I2                 |
+| Extensão de navegador                                          | **Ingrid Oliveira**                                                        | versão inicial, I1, I6 |
+| Site: análise, histórico, mural; e2e                           | **Ingrid Oliveira**                                                        | I3, I4, I5, I7         |
+| Evidência da dor e specs do usuário                            | **Ingrid Oliveira** (entrevistas com o Samuel)                             | I0                     |
+| Harness: Husky, CI, revisão por agente, proteção da main       | **Samuel** ([PREENCHER usuário])                                           | S0                     |
+| Backend, banco e deploy do backend                             | **Samuel**                                                                 | S2, S6                 |
+| Agente: loop, tools, prompts, evals, teste de prompt injection | **Samuel**                                                                 | S1, S3, S4, S5         |
+| README, vídeo de pitch                                         | os dois                                                                    | —                      |
 
 Cada PR é revisado pela outra pessoa da dupla e por um agente de revisão no CI. Plano completo: [`docs/BACKLOG.md`](docs/BACKLOG.md).
 
@@ -78,17 +78,17 @@ flowchart LR
 
 ## 4. O agente
 
-| Requisito | Onde está |
-|---|---|
-| Tools próprias com nome, description e schema | `backend/src/agent/tools/` (uma por arquivo, schema zod) |
-| Loop: modelo → tool call → execução → resultado → nova decisão | `backend/src/agent/loop.ts` |
-| Parada e limite de iterações | `registrar_veredito` ou `AGENT_MAX_ITERATIONS` (8) → `inconclusive` |
-| Saída estruturada usada pelo sistema | schema `Veredito`, salvo na tabela `analises` |
-| Erro de tool tratado | tools devolvem `{ ok: false, erro }`; o loop segue |
-| Conteúdo de tool é dado | `ler_pagina` marca o conteúdo como não confiável; teste automatizado de prompt injection |
-| Prompts em arquivo; provedor e modelo por env | `backend/src/agent/prompts/`; `LLM_PROVIDER`, `LLM_MODEL` |
-| Log de cada tool call, custo e latência | tabela `tool_calls` + tokens, custo e latência por análise |
-| Evals | `npm run evals`, 7 casos com pass/fail, incluindo recusa ([`evals/README.md`](evals/README.md)) |
+| Requisito                                                      | Onde está                                                                                       |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Tools próprias com nome, description e schema                  | `backend/src/agent/tools/` (uma por arquivo, schema zod)                                        |
+| Loop: modelo → tool call → execução → resultado → nova decisão | `backend/src/agent/loop.ts`                                                                     |
+| Parada e limite de iterações                                   | `registrar_veredito` ou `AGENT_MAX_ITERATIONS` (8) → `inconclusive`                             |
+| Saída estruturada usada pelo sistema                           | schema `Veredito`, salvo na tabela `analises`                                                   |
+| Erro de tool tratado                                           | tools devolvem `{ ok: false, erro }`; o loop segue                                              |
+| Conteúdo de tool é dado                                        | `ler_pagina` marca o conteúdo como não confiável; teste automatizado de prompt injection        |
+| Prompts em arquivo; provedor e modelo por env                  | `backend/src/agent/prompts/`; `LLM_PROVIDER`, `LLM_MODEL`                                       |
+| Log de cada tool call, custo e latência                        | tabela `tool_calls` + tokens, custo e latência por análise                                      |
+| Evals                                                          | `npm run evals`, 7 casos com pass/fail, incluindo recusa ([`evals/README.md`](evals/README.md)) |
 
 ## 5. Stack
 
@@ -112,16 +112,16 @@ npm run dev                      # site em http://localhost:5173, API em http://
 1. Rode `npm run build`.
 2. Abra `chrome://extensions` (ou equivalente no seu navegador baseado em Chromium).
 3. Ative o "Modo do desenvolvedor".
-4. Clique em "Carregar sem compactação" e selecione a pasta `extension/dist/` (antes do I1: `dist/`).
+4. Clique em "Carregar sem compactação" e selecione a pasta `extension/dist/`.
 
 ## 7. Custo estimado por mês
 
-| Item | Plano | Custo/mês |
-|---|---|---|
-| Site | Vercel Hobby | [PREENCHER] |
-| Backend | Render | [PREENCHER] |
-| Banco | Neon Free | [PREENCHER] |
-| LLM | Gemini API | análises/mês × custo médio por análise (do log) = [PREENCHER] |
+| Item    | Plano        | Custo/mês                                                     |
+| ------- | ------------ | ------------------------------------------------------------- |
+| Site    | Vercel Hobby | [PREENCHER]                                                   |
+| Backend | Render       | [PREENCHER]                                                   |
+| Banco   | Neon Free    | [PREENCHER]                                                   |
+| LLM     | Gemini API   | análises/mês × custo médio por análise (do log) = [PREENCHER] |
 
 ## 8. Como trabalhamos
 

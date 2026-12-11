@@ -4,7 +4,7 @@
  * toolbar badge.
  */
 
-import { analyzeLink, type LinkAnalysisResult } from "./analyzer";
+import { analyzeLink, type LinkAnalysisResult } from "@link-guard/analyzer";
 
 const FLAG_ATTRIBUTE = "data-link-guard-flagged";
 
@@ -14,7 +14,7 @@ function styleFlaggedLink(anchor: HTMLAnchorElement, result: LinkAnalysisResult)
     result.verdict === "dangerous" ? "2px solid #d32f2f" : "2px dashed #f9a825";
   anchor.style.outlineOffset = "1px";
   anchor.title = `⚠️ Link Guard: ${result.verdict.toUpperCase()} (score ${result.score})\n${result.reasons.join(
-    "\n"
+    "\n",
   )}`;
 }
 
@@ -25,7 +25,7 @@ export function scanDocument(doc: Document): LinkAnalysisResult[] {
   for (const anchor of anchors) {
     if (anchor.getAttribute(FLAG_ATTRIBUTE)) continue;
 
-    let href = anchor.href;
+    const href = anchor.href;
     if (!href || href.startsWith("javascript:") || href.startsWith("mailto:")) continue;
 
     const result = analyzeLink(href, anchor.textContent ?? undefined);

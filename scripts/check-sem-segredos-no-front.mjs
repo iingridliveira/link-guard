@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // ADR-0001: chave de API e SDK de LLM só no backend.
-// Varre src/, extension/ e web/ (os que existirem) e falha se encontrar import de SDK de LLM
+// Varre packages/analyzer/, extension/ e web/ (os que existirem) e falha se encontrar import de SDK de LLM
 // ou texto no padrão *_API_KEY. Uso: node scripts/check-sem-segredos-no-front.mjs
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const DIRS_PADRAO = ["src", "extension", "web"];
+export const DIRS_PADRAO = ["packages/analyzer", "extension", "web"];
 
 const SDKS = ["@google/genai", "openai", "@anthropic-ai/sdk"];
 const IGNORAR = new Set(["node_modules", "dist", "coverage", "playwright-report", ".vite"]);

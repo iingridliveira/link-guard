@@ -43,7 +43,7 @@ describe("analyzeLink", () => {
 
   it("flags excessive subdomains", () => {
     const result = analyzeLink(
-      "https://login.secure.account.paypal.verification.example-attacker.com/"
+      "https://login.secure.account.paypal.verification.example-attacker.com/",
     );
     expect(result.reasons.some((r) => r.includes("subdomínios"))).toBe(true);
   });
@@ -56,7 +56,7 @@ describe("analyzeLink", () => {
   it("flags brand names embedded in an unrelated domain", () => {
     const result = analyzeLink("https://paypal-security-update.com/confirm");
     expect(
-      result.reasons.some((r) => r.includes("personificação") || r.includes("typosquatting"))
+      result.reasons.some((r) => r.includes("personificação") || r.includes("typosquatting")),
     ).toBe(true);
   });
 

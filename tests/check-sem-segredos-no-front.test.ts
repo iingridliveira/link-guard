@@ -38,7 +38,10 @@ describe("check-sem-segredos-no-front (ADR-0001)", () => {
 
   it("não acusa nada em código limpo", async () => {
     const varrer = await carregarVarrer();
-    escrever("src/ok.ts", 'import { x } from "./y";\nconst url = import.meta.env.VITE_API_URL;\n');
+    escrever(
+      "packages/analyzer/src/ok.ts",
+      'import { x } from "./y";\nconst url = import.meta.env.VITE_API_URL;\n',
+    );
     escrever("web/src/App.tsx", "export const App = () => null;\n");
     expect(varrer(raiz)).toEqual([]);
   });
@@ -47,17 +50,22 @@ describe("check-sem-segredos-no-front (ADR-0001)", () => {
     const varrer = await carregarVarrer();
     escrever("web/src/a.ts", '// ok\nimport { GoogleGenAI } from "@google/genai";\n');
     escrever("extension/b.ts", 'import OpenAI from "openai";\n');
-    escrever("src/c.ts", 'const sdk = require("@anthropic-ai/sdk");\n');
-    escrever("src/d.ts", 'const m = await import("openai/resources");\n');
+    escrever("packages/analyzer/src/c.ts", 'const sdk = require("@anthropic-ai/sdk");\n');
+    escrever("packages/analyzer/src/d.ts", 'const m = await import("openai/resources");\n');
     const achados = varrer(raiz);
     const resumo = achados.map((a) => `${a.arquivo.replace(/\\/g, "/")}:${a.linha}`).sort();
-    expect(resumo).toEqual(["extension/b.ts:1", "src/c.ts:1", "src/d.ts:1", "web/src/a.ts:2"]);
+    expect(resumo).toEqual([
+      "extension/b.ts:1",
+      "packages/analyzer/src/c.ts:1",
+      "packages/analyzer/src/d.ts:1",
+      "web/src/a.ts:2",
+    ]);
   });
 
   it("acusa texto com padrão *_API_KEY", async () => {
     const varrer = await carregarVarrer();
     escrever("web/src/env.ts", "\n\nconst k = import.meta.env.GEMINI_API_KEY;\n");
-    escrever("src/x.js", "const k = process.env.OPENAI_API_KEY;\n");
+    escrever("packages/analyzer/src/x.js", "const k = process.env.OPENAI_API_KEY;\n");
     const achados = varrer(raiz);
     expect(achados).toHaveLength(2);
     const web = achados.find((a) => a.arquivo.includes("env.ts"));
@@ -73,7 +81,10 @@ describe("check-sem-segredos-no-front (ADR-0001)", () => {
 
   it("não acusa pacotes com nome parecido", async () => {
     const varrer = await carregarVarrer();
-    escrever("src/ok.ts", 'import x from "openai-like";\nimport y from "@google/genai-foo";\n');
+    escrever(
+      "packages/analyzer/src/ok.ts",
+      'import x from "openai-like";\nimport y from "@google/genai-foo";\n',
+    );
     expect(varrer(raiz)).toEqual([]);
   });
 });

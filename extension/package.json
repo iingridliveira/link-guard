@@ -1,0 +1,14 @@
+{
+  "name": "@link-guard/extension",
+  "version": "0.1.0",
+  "description": "Extensão MV3 que destaca links falsos ou suspeitos nas páginas.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && node scripts/build.mjs"
+  },
+  "dependencies": {
+    "@link-guard/analyzer": "*"
+  }
+}
