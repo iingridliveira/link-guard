@@ -1,0 +1,14 @@
+{
+  "name": "@link-guard/analyzer",
+  "version": "0.1.0",
+  "description": "Heurísticas puras de detecção de links falsos (sem DOM, sem chrome.*, sem rede).",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/analyzer.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  }
+}

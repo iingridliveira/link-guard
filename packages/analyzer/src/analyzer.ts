@@ -79,18 +79,14 @@ const CREDENTIAL_KEYWORDS = [
 
 function levenshtein(a: string, b: string): number {
   const dp: number[][] = Array.from({ length: a.length + 1 }, () =>
-    new Array(b.length + 1).fill(0)
+    new Array(b.length + 1).fill(0),
   );
   for (let i = 0; i <= a.length; i++) dp[i][0] = i;
   for (let j = 0; j <= b.length; j++) dp[0][j] = j;
   for (let i = 1; i <= a.length; i++) {
     for (let j = 1; j <= b.length; j++) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      dp[i][j] = Math.min(
-        dp[i - 1][j] + 1,
-        dp[i][j - 1] + 1,
-        dp[i - 1][j - 1] + cost
-      );
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
     }
   }
   return dp[a.length][b.length];
@@ -198,13 +194,16 @@ function decodeHostnameLabels(hostname: string): string {
 
 /** Extracts a bare domain-looking token from arbitrary link text, if present. */
 function extractDomainFromText(text: string): string | null {
-  const match = text.match(
-    /\b([a-z0-9-]+\.)+[a-z]{2,}\b/i
-  );
+  const match = text.match(/\b([a-z0-9-]+\.)+[a-z]{2,}\b/i);
   return match ? match[0].toLowerCase() : null;
 }
 
-function addReason(reasons: string[], score: { value: number }, points: number, reason: string): void {
+function addReason(
+  reasons: string[],
+  score: { value: number },
+  points: number,
+  reason: string,
+): void {
   score.value += points;
   reasons.push(reason);
 }
@@ -248,7 +247,7 @@ export function analyzeLink(rawUrl: string, linkText?: string): LinkAnalysisResu
         reasons,
         score,
         50,
-        "Contém '@' antes do host real, uma técnica clássica para disfarçar o destino"
+        "Contém '@' antes do host real, uma técnica clássica para disfarçar o destino",
       );
     }
   }
@@ -268,21 +267,21 @@ export function analyzeLink(rawUrl: string, linkText?: string): LinkAnalysisResu
         reasons,
         score,
         35,
-        "Domínio em punycode contém mistura de alfabetos (ex.: latino e cirílico), sugerindo ataque de homoglifos"
+        "Domínio em punycode contém mistura de alfabetos (ex.: latino e cirílico), sugerindo ataque de homoglifos",
       );
     } else {
-      addReason(
-        reasons,
-        score,
-        20,
-        "Domínio em punycode (pode ocultar caracteres não-latinos)"
-      );
+      addReason(reasons, score, 20, "Domínio em punycode (pode ocultar caracteres não-latinos)");
     }
   }
 
   const tld = hostname.split(".").pop() ?? "";
   if (SUSPICIOUS_TLDS.has(tld)) {
-    addReason(reasons, score, 15, `Domínio de nível superior (.${tld}) frequentemente associado a spam/phishing`);
+    addReason(
+      reasons,
+      score,
+      15,
+      `Domínio de nível superior (.${tld}) frequentemente associado a spam/phishing`,
+    );
   }
 
   if (URL_SHORTENERS.has(hostname)) {
@@ -295,7 +294,7 @@ export function analyzeLink(rawUrl: string, linkText?: string): LinkAnalysisResu
       reasons,
       score,
       20,
-      "Número excessivo de subdomínios, comum em tentativas de disfarçar o domínio real"
+      "Número excessivo de subdomínios, comum em tentativas de disfarçar o domínio real",
     );
   }
 
@@ -316,7 +315,7 @@ export function analyzeLink(rawUrl: string, linkText?: string): LinkAnalysisResu
         reasons,
         score,
         30,
-        `Domínio muito parecido com "${brand}" (possível typosquatting)`
+        `Domínio muito parecido com "${brand}" (possível typosquatting)`,
       );
       break;
     }
@@ -326,7 +325,7 @@ export function analyzeLink(rawUrl: string, linkText?: string): LinkAnalysisResu
         reasons,
         score,
         25,
-        `Domínio contém a marca "${brand}" sem ser o domínio oficial (possível personificação)`
+        `Domínio contém a marca "${brand}" sem ser o domínio oficial (possível personificação)`,
       );
       break;
     }
@@ -339,7 +338,7 @@ export function analyzeLink(rawUrl: string, linkText?: string): LinkAnalysisResu
       reasons,
       score,
       15,
-      "Domínio contém palavras associadas a roubo de credenciais (login, verify, secure, etc.)"
+      "Domínio contém palavras associadas a roubo de credenciais (login, verify, secure, etc.)",
     );
   }
 
@@ -350,7 +349,7 @@ export function analyzeLink(rawUrl: string, linkText?: string): LinkAnalysisResu
         reasons,
         score,
         35,
-        `Texto do link exibe "${textDomain}" mas aponta para "${hostname}" (mismatch)`
+        `Texto do link exibe "${textDomain}" mas aponta para "${hostname}" (mismatch)`,
       );
     }
   }
@@ -363,8 +362,6 @@ export function analyzeLink(rawUrl: string, linkText?: string): LinkAnalysisResu
   };
 }
 
-export function analyzeLinks(
-  links: Array<{ url: string; text?: string }>
-): LinkAnalysisResult[] {
+export function analyzeLinks(links: Array<{ url: string; text?: string }>): LinkAnalysisResult[] {
   return links.map((link) => analyzeLink(link.url, link.text));
 }
