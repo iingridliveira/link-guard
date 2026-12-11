@@ -25,7 +25,7 @@ export function scanDocument(doc: Document): LinkAnalysisResult[] {
   for (const anchor of anchors) {
     if (anchor.getAttribute(FLAG_ATTRIBUTE)) continue;
 
-    let href = anchor.href;
+    const href = anchor.href;
     if (!href || href.startsWith("javascript:") || href.startsWith("mailto:")) continue;
 
     const result = analyzeLink(href, anchor.textContent ?? undefined);
