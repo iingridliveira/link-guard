@@ -5,8 +5,6 @@ o resumo vai para o README.
 
 ## 1. Quem tem a dor
 
-<!-- Responsável: Ingrid (I0). Entrevistas: os dois. -->
-
 - **Pessoa/comunidade:** quem recebe links de golpe pelo WhatsApp e não tem a quem perguntar na hora — como a mãe do Samuel,
   que pagou cerca de R$ 100 a um número clonado de uma loja de gás de cozinha — e a pessoa da família que vira "a que os outros
   procuram para conferir" (2 de 3 respostas do formulário).
@@ -19,8 +17,9 @@ o resumo vai para o README.
 
 - [x] Entrevista com roteiro — [`entrevista-1.md`](entrevista-1.md). **Limitação:** o entrevistado é o Samuel, integrante da dupla;
       o caso de perda (mãe, golpe do gás, ~R$ 100) é real, mas a opinião não é independente.
-- [x] Print de mensagem de golpe — [`prints/vaga-falsa-3coracoes-whatsapp.png`](prints/vaga-falsa-3coracoes-whatsapp.png):
-      falsa vaga de "Assistente de Customer Success II" da 3 Corações pelo WhatsApp, pedindo currículo (sem dados pessoais).
+- [x] Print de mensagem suspeita — [`prints/vaga-falsa-3coracoes-whatsapp.png`](prints/vaga-falsa-3coracoes-whatsapp.png):
+      vaga **suspeita** de "Assistente de Customer Success II" da 3 Corações pelo WhatsApp, pedindo currículo (sem dados pessoais).
+      Não foi confirmada como golpe; os sinais são o contato só pelo WhatsApp e o pedido de currículo fora do site oficial.
 - [x] Formulário — [`formulario.md`](formulario.md): **3 respostas** (amostra pequena, indicativa). Um caso de perda de até R$ 100
       com alguém próximo e um "quase, percebi a tempo"; duas pessoas dariam nota 5 a um site que explica se é golpe.
 - [x] Dados públicos (abaixo, com fonte).
@@ -36,7 +35,8 @@ o resumo vai para o README.
 ## 3. Custo atual
 
 - **Dinheiro (casos reais):** ~R$ 100 perdidos pela mãe do Samuel (número clonado de loja de gás) e "até R$ 100" relatado no
-  formulário por alguém próximo de outra pessoa.
+  formulário por alguém próximo de outra pessoa. Os dois relatos podem ser o mesmo caso (o formulário é anônimo), então não
+  somamos os valores.
 - **Tempo:** quem respondeu leva de 1 a 10 minutos por mensagem, sem pedir ajuda (1 a 2 mensagens por trimestre). O custo de tempo
   pesa em quem **não** sabe conferir e precisa esperar a resposta de alguém — e em quem é procurado por ela (2 de 3).
 - **Dimensão nacional (dados públicos):**
@@ -51,7 +51,7 @@ o resumo vai para o README.
 
 Segundo o DataSenado, 24% dos brasileiros com mais de 16 anos perderam dinheiro com golpes digitais em 12 meses, e o Fórum
 Brasileiro de Segurança Pública estima quase R$ 29 bilhões de prejuízo só com golpes via Pix e boleto entre jul/2024 e jun/2025.
-Os casos que coletamos (R$ 100 no golpe do gás, falsa vaga pelo WhatsApp) são exemplos pequenos do mesmo padrão: falsa loja,
+Os casos que coletamos (R$ 100 no golpe do gás, vaga suspeita pelo WhatsApp) são exemplos pequenos do mesmo padrão: falsa loja,
 falsa empresa e mensagem pelo WhatsApp — os tipos que mais crescem nos relatos aos bancos (Febraban, 1º sem. 2025).
 
 ## 4. Feedback de uso (nível majestoso)
