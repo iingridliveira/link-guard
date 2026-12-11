@@ -12,13 +12,26 @@ import {
   type Analisador,
   type PedidoAnalise,
   type ResultadoAnalise,
-} from "../src/agente/porta.js";
+} from "../src/agent/porta.js";
 import { criarRepositorio, type Repositorio } from "../src/db/repositorio.js";
 import * as schema from "../src/db/schema.js";
 import { registrarRotasAnalises } from "../src/rotas/analises.js";
 
 const ErroSchema = z.object({
-  erro: z.object({ codigo: z.string(), mensagem: z.string().min(1) }),
+  erro: z.object({
+    codigo: z.enum([
+      "CLIENTE_ID_INVALIDO",
+      "CORPO_INVALIDO",
+      "SEM_LINK",
+      "TEXTO_LONGO",
+      "NAO_ENCONTRADA",
+      "LIMITE_EXCEDIDO",
+      "BANCO_INDISPONIVEL",
+      "LLM_INDISPONIVEL",
+      "ERRO_INTERNO",
+    ]),
+    mensagem: z.string().min(1),
+  }),
 });
 
 let pg: PGlite;

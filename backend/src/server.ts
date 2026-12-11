@@ -1,5 +1,5 @@
 import { buildApp } from "./app.js";
-import { AnalisadorFalso, AnalisadorIndisponivel } from "./agente/porta.js";
+import { AnalisadorFalso, AnalisadorIndisponivel } from "./agent/porta.js";
 import { carregarConfig } from "./config.js";
 import { criarBanco } from "./db/cliente.js";
 import { criarRepositorio } from "./db/repositorio.js";

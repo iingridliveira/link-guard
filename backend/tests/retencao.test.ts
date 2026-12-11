@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
 import { carregarConfig } from "../src/config.js";
-import { AnalisadorFalso } from "../src/agente/porta.js";
+import { AnalisadorFalso } from "../src/agent/porta.js";
 import { criarRepositorio, type NovaAnalise } from "../src/db/repositorio.js";
 import * as schema from "../src/db/schema.js";
 import { aplicarRetencao } from "../src/retencao.js";

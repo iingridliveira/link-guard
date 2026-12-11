@@ -11,7 +11,7 @@ import {
   type Analisador,
   type PedidoAnalise,
   type ResultadoAnalise,
-} from "../src/agente/porta.js";
+} from "../src/agent/porta.js";
 import { criarRepositorio, type Repositorio } from "../src/db/repositorio.js";
 import * as schema from "../src/db/schema.js";
 import { criarLimitador } from "../src/limites.js";

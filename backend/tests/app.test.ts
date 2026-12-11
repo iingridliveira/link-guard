@@ -4,7 +4,20 @@ import { buildApp } from "../src/app.js";
 import { carregarConfig } from "../src/config.js";
 
 const ErroSchema = z.object({
-  erro: z.object({ codigo: z.string(), mensagem: z.string().min(1) }),
+  erro: z.object({
+    codigo: z.enum([
+      "CLIENTE_ID_INVALIDO",
+      "CORPO_INVALIDO",
+      "SEM_LINK",
+      "TEXTO_LONGO",
+      "NAO_ENCONTRADA",
+      "LIMITE_EXCEDIDO",
+      "BANCO_INDISPONIVEL",
+      "LLM_INDISPONIVEL",
+      "ERRO_INTERNO",
+    ]),
+    mensagem: z.string().min(1),
+  }),
 });
 
 const CLIENTE = "3f2b8c1e-5d4a-4b6f-9a7e-1c2d3e4f5a6b";

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import type { Analisador, ResultadoAnalise } from "../agente/porta.js";
+import type { Analisador, ResultadoAnalise } from "../agent/porta.js";
 import type { Repositorio } from "../db/repositorio.js";
 import { clienteIdDe } from "../app.js";
 import { ErroApi } from "../erros.js";
