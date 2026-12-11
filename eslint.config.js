@@ -29,9 +29,9 @@ export default tseslint.config(
     },
   },
   {
-    // TODO(Ingrid): trocar `let href` por `const` em src/content.ts e remover esta exceção.
+    // TODO(Ingrid): trocar `let href` por `const` em extension/src/content.ts e remover esta exceção.
     // O S0b não altera código da extensão (fora da lista de arquivos da tarefa).
-    files: ["src/content.ts"],
+    files: ["extension/src/content.ts"],
     rules: { "prefer-const": "off" },
   },
   prettier,

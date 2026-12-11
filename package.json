@@ -5,12 +5,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "vitest run",
+    "test": "vitest run --dir tests && npm test --workspaces --if-present",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "build": "npm run typecheck && node scripts/build.mjs",
+    "build": "npm run build --workspaces --if-present",
     "check:sem-segredos-no-front": "node scripts/check-sem-segredos-no-front.mjs",
     "verify": "npm run lint && npm run typecheck && npm test && npm run check:sem-segredos-no-front",
     "prepare": "husky"
@@ -38,5 +38,11 @@
     "typescript": "^5.6.2",
     "typescript-eslint": "^8.74.0",
     "vitest": "^2.1.1"
-  }
+  },
+  "workspaces": [
+    "packages/*",
+    "extension",
+    "web",
+    "backend"
+  ]
 }
