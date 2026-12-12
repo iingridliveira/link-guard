@@ -4,7 +4,8 @@
  * in plain Node and reusable from the content script, background worker, and popup.
  */
 
-import { getDomain, getDomainWithoutSuffix } from "tldts";
+import { getDomainWithoutSuffix, getSubdomain } from "tldts";
+import catalogo from "../../../data/brands.json" with { type: "json" };
 
 export type Verdict = "safe" | "suspicious" | "dangerous";
 
@@ -48,24 +49,34 @@ const SUSPICIOUS_TLDS = new Set([
   "review",
 ]);
 
-// Well-known brand domains commonly impersonated in phishing campaigns.
-const KNOWN_BRANDS = [
-  "google.com",
-  "facebook.com",
-  "paypal.com",
-  "apple.com",
-  "microsoft.com",
-  "amazon.com",
-  "netflix.com",
-  "instagram.com",
-  "whatsapp.com",
-  "outlook.com",
-  "bankofamerica.com",
-  "chase.com",
-  "wellsfargo.com",
-  "linkedin.com",
-  "github.com",
-];
+/** Marca do catálogo `data/brands.json` (também lido pela tool `buscar_marca` do agente). */
+export interface Marca {
+  id: string;
+  nome: string;
+  categoria: string;
+  /** O domínio e todos os seus subdomínios são oficiais. */
+  dominios: string[];
+  /** Nome da marca como aparece em domínios: minúsculo, sem acento, hífen ou ponto. */
+  termos: string[];
+  /** Palavras comuns (ex.: "caixa") que só indicam a marca junto de uma palavra-isca. */
+  termos_com_isca: string[];
+  fonte: string;
+}
+
+export const MARCAS: readonly Marca[] = catalogo.marcas;
+
+/** Quanto um domínio pode diferir do nome da marca para contar como typosquatting: nomes curtos toleram menos. */
+function maxTypoDistance(termo: string): number {
+  if (termo.length >= 7) return 2;
+  if (termo.length >= 5) return 1;
+  return 0;
+}
+
+function isOfficialHostname(hostname: string): boolean {
+  return MARCAS.some((marca) =>
+    marca.dominios.some((d) => hostname === d || hostname.endsWith(`.${d}`)),
+  );
+}
 
 const CREDENTIAL_KEYWORDS = [
   "login",
@@ -94,12 +105,7 @@ function levenshtein(a: string, b: string): number {
   return dp[a.length][b.length];
 }
 
-// Lista pública de sufixos (tldts): itau.com.br → itau.com.br, e não com.br.
-function getRegistrableDomain(hostname: string): string {
-  return getDomain(hostname, { allowPrivateDomains: false }) ?? hostname;
-}
-
-/** Nome registrável sem o sufixo público (itau.com.br → itau). */
+/** Nome registrável sem o sufixo público, pela lista pública de sufixos (itau.com.br → itau, e não com). */
 function getRegistrableBase(hostname: string): string {
   return getDomainWithoutSuffix(hostname) ?? hostname;
 }
@@ -294,8 +300,10 @@ export function analyzeLink(rawUrl: string, linkText?: string): LinkAnalysisResu
     addReason(reasons, score, 10, "Link encurtado, o que oculta o destino real");
   }
 
-  const labelCount = hostname.split(".").length;
-  if (labelCount > 4) {
+  // Só os rótulos antes do domínio registrável: sufixos como .am.gov.br não contam.
+  const subdomain = isIpAddress(hostname) ? "" : (getSubdomain(hostname) ?? "");
+  const subdomainCount = subdomain === "" ? 0 : subdomain.split(".").length;
+  if (subdomainCount > 2) {
     addReason(
       reasons,
       score,
@@ -308,38 +316,43 @@ export function analyzeLink(rawUrl: string, linkText?: string): LinkAnalysisResu
     addReason(reasons, score, 10, `Usa porta não padrão (${parsed.port})`);
   }
 
-  const registrable = getRegistrableDomain(hostname);
   const registrableBase = getRegistrableBase(hostname);
 
-  for (const brand of KNOWN_BRANDS) {
-    if (registrable === brand) continue;
+  const isOfficial = isOfficialHostname(hostname);
 
-    const brandBase = brand.slice(0, brand.lastIndexOf("."));
-    const distance = levenshtein(registrableBase, brandBase);
-    if (distance > 0 && distance <= 2 && registrableBase.length >= brandBase.length - 2) {
-      addReason(
-        reasons,
-        score,
-        30,
-        `Domínio muito parecido com "${brand}" (possível typosquatting)`,
-      );
-      break;
-    }
+  if (!isOfficial) {
+    brandLoop: for (const marca of MARCAS) {
+      for (const termo of marca.termos) {
+        const distance = levenshtein(registrableBase, termo);
+        if (
+          distance > 0 &&
+          distance <= maxTypoDistance(termo) &&
+          registrableBase.length >= termo.length - 2
+        ) {
+          addReason(
+            reasons,
+            score,
+            30,
+            `Domínio muito parecido com "${marca.dominios[0]}" (possível typosquatting)`,
+          );
+          break brandLoop;
+        }
 
-    if (registrableBase.includes(brandBase) && registrable !== brand) {
-      addReason(
-        reasons,
-        score,
-        25,
-        `Domínio contém a marca "${brand}" sem ser o domínio oficial (possível personificação)`,
-      );
-      break;
+        if (registrableBase.includes(termo)) {
+          addReason(
+            reasons,
+            score,
+            25,
+            `Domínio contém a marca "${marca.nome}" sem ser o domínio oficial (possível personificação)`,
+          );
+          break brandLoop;
+        }
+      }
     }
   }
 
   const hasCredentialKeyword = CREDENTIAL_KEYWORDS.some((kw) => hostname.includes(kw));
-  const isKnownBrand = KNOWN_BRANDS.includes(registrable);
-  if (hasCredentialKeyword && !isKnownBrand) {
+  if (hasCredentialKeyword && !isOfficial) {
     addReason(
       reasons,
       score,

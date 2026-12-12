@@ -1,0 +1,329 @@
+{
+  "$comentario": "Catálogo de marcas e domínios oficiais (analyzer e tool buscar_marca). dominios: o domínio e todos os subdomínios são oficiais. termos: nome da marca como aparece em domínios (sem acento, hífen ou ponto). termos_com_isca: palavras comuns que só contam junto de uma palavra-isca. fonte: site oficial onde o domínio foi conferido.",
+  "marcas": [
+    {
+      "id": "itau",
+      "nome": "Itaú",
+      "categoria": "banco",
+      "dominios": ["itau.com.br"],
+      "termos": ["itau"],
+      "termos_com_isca": [],
+      "fonte": "https://www.itau.com.br"
+    },
+    {
+      "id": "bradesco",
+      "nome": "Bradesco",
+      "categoria": "banco",
+      "dominios": ["bradesco.com.br"],
+      "termos": ["bradesco"],
+      "termos_com_isca": [],
+      "fonte": "https://www.bradesco.com.br"
+    },
+    {
+      "id": "banco-do-brasil",
+      "nome": "Banco do Brasil",
+      "categoria": "banco",
+      "dominios": ["bb.com.br"],
+      "termos": ["bancodobrasil"],
+      "termos_com_isca": [],
+      "fonte": "https://www.bb.com.br"
+    },
+    {
+      "id": "caixa",
+      "nome": "Caixa Econômica Federal",
+      "categoria": "banco",
+      "dominios": ["caixa.gov.br"],
+      "termos": ["caixaeconomica", "caixatem"],
+      "termos_com_isca": ["caixa"],
+      "fonte": "https://www.caixa.gov.br"
+    },
+    {
+      "id": "santander",
+      "nome": "Santander",
+      "categoria": "banco",
+      "dominios": ["santander.com.br"],
+      "termos": ["santander"],
+      "termos_com_isca": [],
+      "fonte": "https://www.santander.com.br"
+    },
+    {
+      "id": "nubank",
+      "nome": "Nubank",
+      "categoria": "banco",
+      "dominios": ["nubank.com.br"],
+      "termos": ["nubank"],
+      "termos_com_isca": [],
+      "fonte": "https://www.nubank.com.br"
+    },
+    {
+      "id": "inter",
+      "nome": "Banco Inter",
+      "categoria": "banco",
+      "dominios": ["bancointer.com.br", "inter.co"],
+      "termos": ["bancointer"],
+      "termos_com_isca": ["inter"],
+      "fonte": "https://www.bancointer.com.br"
+    },
+    {
+      "id": "c6bank",
+      "nome": "C6 Bank",
+      "categoria": "banco",
+      "dominios": ["c6bank.com.br"],
+      "termos": ["c6bank"],
+      "termos_com_isca": [],
+      "fonte": "https://www.c6bank.com.br"
+    },
+    {
+      "id": "picpay",
+      "nome": "PicPay",
+      "categoria": "carteira",
+      "dominios": ["picpay.com"],
+      "termos": ["picpay"],
+      "termos_com_isca": [],
+      "fonte": "https://www.picpay.com"
+    },
+    {
+      "id": "mercadopago",
+      "nome": "Mercado Pago",
+      "categoria": "carteira",
+      "dominios": ["mercadopago.com.br"],
+      "termos": ["mercadopago"],
+      "termos_com_isca": [],
+      "fonte": "https://www.mercadopago.com.br"
+    },
+    {
+      "id": "pagbank",
+      "nome": "PagBank (PagSeguro)",
+      "categoria": "carteira",
+      "dominios": ["pagbank.com.br", "pagseguro.uol.com.br"],
+      "termos": ["pagbank", "pagseguro"],
+      "termos_com_isca": [],
+      "fonte": "https://www.pagbank.com.br"
+    },
+    {
+      "id": "govbr",
+      "nome": "gov.br",
+      "categoria": "governo",
+      "dominios": ["gov.br"],
+      "termos": ["govbr"],
+      "termos_com_isca": [],
+      "fonte": "https://www.gov.br"
+    },
+    {
+      "id": "receita-federal",
+      "nome": "Receita Federal",
+      "categoria": "governo",
+      "dominios": ["gov.br"],
+      "termos": ["receitafederal"],
+      "termos_com_isca": ["receita"],
+      "fonte": "https://www.gov.br/receitafederal"
+    },
+    {
+      "id": "inss",
+      "nome": "INSS",
+      "categoria": "governo",
+      "dominios": ["gov.br"],
+      "termos": ["meuinss"],
+      "termos_com_isca": ["inss"],
+      "fonte": "https://www.gov.br/inss"
+    },
+    {
+      "id": "correios",
+      "nome": "Correios",
+      "categoria": "governo",
+      "dominios": ["correios.com.br"],
+      "termos": ["correios"],
+      "termos_com_isca": [],
+      "fonte": "https://www.correios.com.br"
+    },
+    {
+      "id": "serasa",
+      "nome": "Serasa",
+      "categoria": "servico",
+      "dominios": ["serasa.com.br", "serasaexperian.com.br"],
+      "termos": ["serasa"],
+      "termos_com_isca": [],
+      "fonte": "https://www.serasa.com.br"
+    },
+    {
+      "id": "mercadolivre",
+      "nome": "Mercado Livre",
+      "categoria": "varejo",
+      "dominios": ["mercadolivre.com.br"],
+      "termos": ["mercadolivre"],
+      "termos_com_isca": [],
+      "fonte": "https://www.mercadolivre.com.br"
+    },
+    {
+      "id": "magalu",
+      "nome": "Magazine Luiza",
+      "categoria": "varejo",
+      "dominios": ["magazineluiza.com.br", "magalu.com"],
+      "termos": ["magazineluiza", "magalu"],
+      "termos_com_isca": [],
+      "fonte": "https://www.magazineluiza.com.br"
+    },
+    {
+      "id": "americanas",
+      "nome": "Americanas",
+      "categoria": "varejo",
+      "dominios": ["americanas.com.br"],
+      "termos": ["americanas"],
+      "termos_com_isca": [],
+      "fonte": "https://www.americanas.com.br"
+    },
+    {
+      "id": "casasbahia",
+      "nome": "Casas Bahia",
+      "categoria": "varejo",
+      "dominios": ["casasbahia.com.br"],
+      "termos": ["casasbahia"],
+      "termos_com_isca": [],
+      "fonte": "https://www.casasbahia.com.br"
+    },
+    {
+      "id": "shopee",
+      "nome": "Shopee",
+      "categoria": "varejo",
+      "dominios": ["shopee.com.br"],
+      "termos": ["shopee"],
+      "termos_com_isca": [],
+      "fonte": "https://www.shopee.com.br"
+    },
+    {
+      "id": "google",
+      "nome": "Google",
+      "categoria": "internacional",
+      "dominios": ["google.com", "google.com.br"],
+      "termos": ["google"],
+      "termos_com_isca": [],
+      "fonte": "https://www.google.com"
+    },
+    {
+      "id": "facebook",
+      "nome": "Facebook",
+      "categoria": "internacional",
+      "dominios": ["facebook.com"],
+      "termos": ["facebook"],
+      "termos_com_isca": [],
+      "fonte": "https://www.facebook.com"
+    },
+    {
+      "id": "paypal",
+      "nome": "PayPal",
+      "categoria": "internacional",
+      "dominios": ["paypal.com"],
+      "termos": ["paypal"],
+      "termos_com_isca": [],
+      "fonte": "https://www.paypal.com"
+    },
+    {
+      "id": "apple",
+      "nome": "Apple",
+      "categoria": "internacional",
+      "dominios": ["apple.com"],
+      "termos": ["apple"],
+      "termos_com_isca": [],
+      "fonte": "https://www.apple.com"
+    },
+    {
+      "id": "microsoft",
+      "nome": "Microsoft",
+      "categoria": "internacional",
+      "dominios": ["microsoft.com"],
+      "termos": ["microsoft"],
+      "termos_com_isca": [],
+      "fonte": "https://www.microsoft.com"
+    },
+    {
+      "id": "amazon",
+      "nome": "Amazon",
+      "categoria": "internacional",
+      "dominios": ["amazon.com", "amazon.com.br"],
+      "termos": ["amazon"],
+      "termos_com_isca": [],
+      "fonte": "https://www.amazon.com"
+    },
+    {
+      "id": "netflix",
+      "nome": "Netflix",
+      "categoria": "internacional",
+      "dominios": ["netflix.com"],
+      "termos": ["netflix"],
+      "termos_com_isca": [],
+      "fonte": "https://www.netflix.com"
+    },
+    {
+      "id": "instagram",
+      "nome": "Instagram",
+      "categoria": "internacional",
+      "dominios": ["instagram.com"],
+      "termos": ["instagram"],
+      "termos_com_isca": [],
+      "fonte": "https://www.instagram.com"
+    },
+    {
+      "id": "whatsapp",
+      "nome": "WhatsApp",
+      "categoria": "internacional",
+      "dominios": ["whatsapp.com", "wa.me"],
+      "termos": ["whatsapp"],
+      "termos_com_isca": [],
+      "fonte": "https://www.whatsapp.com"
+    },
+    {
+      "id": "outlook",
+      "nome": "Outlook",
+      "categoria": "internacional",
+      "dominios": ["outlook.com"],
+      "termos": ["outlook"],
+      "termos_com_isca": [],
+      "fonte": "https://www.outlook.com"
+    },
+    {
+      "id": "bankofamerica",
+      "nome": "Bank of America",
+      "categoria": "internacional",
+      "dominios": ["bankofamerica.com"],
+      "termos": ["bankofamerica"],
+      "termos_com_isca": [],
+      "fonte": "https://www.bankofamerica.com"
+    },
+    {
+      "id": "chase",
+      "nome": "Chase",
+      "categoria": "internacional",
+      "dominios": ["chase.com"],
+      "termos": ["chase"],
+      "termos_com_isca": [],
+      "fonte": "https://www.chase.com"
+    },
+    {
+      "id": "wellsfargo",
+      "nome": "Wells Fargo",
+      "categoria": "internacional",
+      "dominios": ["wellsfargo.com"],
+      "termos": ["wellsfargo"],
+      "termos_com_isca": [],
+      "fonte": "https://www.wellsfargo.com"
+    },
+    {
+      "id": "linkedin",
+      "nome": "LinkedIn",
+      "categoria": "internacional",
+      "dominios": ["linkedin.com"],
+      "termos": ["linkedin"],
+      "termos_com_isca": [],
+      "fonte": "https://www.linkedin.com"
+    },
+    {
+      "id": "github",
+      "nome": "GitHub",
+      "categoria": "internacional",
+      "dominios": ["github.com"],
+      "termos": ["github"],
+      "termos_com_isca": [],
+      "fonte": "https://www.github.com"
+    }
+  ]
+}
