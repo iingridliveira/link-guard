@@ -44,15 +44,17 @@ const ResultadoSchema = z.object({
   tokens_entrada: z.number().int().min(0),
   tokens_saida: z.number().int().min(0),
   custo_usd: z.number().min(0),
-  latencia_ms: z.number().min(0),
+  latencia_ms: z.number().int().min(0),
   tool_calls: z.array(
     z.object({
       ordem: z.number().int(),
       tool: z.string().max(100),
-      argumentos: z.unknown(),
+      argumentos: z
+        .unknown()
+        .refine((v) => (JSON.stringify(v) ?? "").length <= 2048, "argumentos acima de 2 KB"),
       resultado_resumo: z.string().refine((s) => Buffer.byteLength(s, "utf8") <= 2048),
       ok: z.boolean(),
-      latencia_ms: z.number().min(0),
+      latencia_ms: z.number().int().min(0),
     }),
   ),
 });
@@ -95,7 +97,7 @@ export function registrarRotasAnalises(app: FastifyInstance, deps: DepsAnalises)
     const corpo = CorpoSchema.safeParse(req.body);
     if (!corpo.success) throw new ErroApi(400, "CORPO_INVALIDO");
     const texto = corpo.data.texto;
-    if (texto.length > TEXTO_MAX) throw new ErroApi(400, "TEXTO_LONGO"); // AL-08
+    if ([...texto].length > TEXTO_MAX) throw new ErroApi(400, "TEXTO_LONGO"); // AL-08
     const [url, ...outras] = extrairUrls(texto);
     if (url === undefined) throw new ErroApi(400, "SEM_LINK"); // AL-07
 

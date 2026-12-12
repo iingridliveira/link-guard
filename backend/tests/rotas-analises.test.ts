@@ -145,6 +145,21 @@ describe("saída do analisador validada (S2-fix-4)", () => {
           },
         ]),
     ],
+    ["latencia_ms fracionária", (r: ResultadoAnalise) => (r.latencia_ms = 1.5)],
+    [
+      "argumentos de tool acima de 2 KB",
+      (r: ResultadoAnalise) =>
+        (r.tool_calls = [
+          {
+            ordem: 1,
+            tool: "t",
+            argumentos: { x: "a".repeat(2100) },
+            resultado_resumo: "ok",
+            ok: true,
+            latencia_ms: 1,
+          },
+        ]),
+    ],
   ])("AG-15: %s → 503 LLM_INDISPONIVEL e nada gravado", async (_nome, estraga) => {
     const cliente = randomUUID();
     const app = await criar({
@@ -264,6 +279,15 @@ describe("POST /api/analises", () => {
     const url = "https://a.example";
     const res = await post(app, randomUUID(), {
       texto: url + " " + "x".repeat(5000 - url.length - 1),
+    });
+    expect(res.statusCode).toBe(201);
+  });
+
+  it("AL-08: conta caracteres reais — 5.000 com emojis é aceito", async () => {
+    const app = await criar(new AnalisadorFalso());
+    const url = "https://a.example";
+    const res = await post(app, randomUUID(), {
+      texto: url + " " + "😀".repeat(5000 - url.length - 1),
     });
     expect(res.statusCode).toBe(201);
   });
