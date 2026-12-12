@@ -1,5 +1,6 @@
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
+import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
@@ -98,10 +99,17 @@ describe("repositório de análises", () => {
   it("HI-02: lista do mais recente para o mais antigo, só do cliente, até 50", async () => {
     const cliente = randomUUID();
     const outro = randomUUID();
+    const base = Date.parse("2026-12-01T12:00:00Z");
     for (let i = 0; i < 55; i++) {
-      await repo.criar(cliente, nova({ url_analisada: `https://e.example/${i}`, tool_calls: [] }));
-      // criada_em tem resolução de ms: sem a pausa, empates deixam a ordem indefinida (falhava às vezes no CI)
-      await new Promise((r) => setTimeout(r, 2));
+      const criada = await repo.criar(
+        cliente,
+        nova({ url_analisada: `https://e.example/${i}`, tool_calls: [] }),
+      );
+      // criada_em explícito e distinto: sem empates, a ordem do teste é determinística
+      await db
+        .update(schema.analises)
+        .set({ criadaEm: new Date(base + i * 1000) })
+        .where(eq(schema.analises.id, criada.id));
     }
     await repo.criar(outro, nova());
     const itens = await repo.listar(cliente);
