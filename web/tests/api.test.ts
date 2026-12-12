@@ -93,6 +93,28 @@ describe("cliente HTTP da API", () => {
     expect((erro as ErroApi).mensagem).toMatch(/algo deu errado/i);
   });
 
+  it.each([
+    ["sem veredito", { ...ANALISE, veredito: undefined }],
+    ["motivos que não são lista", { ...ANALISE, veredito: { ...ANALISE.veredito, motivos: "x" } }],
+    [
+      "classificação desconhecida",
+      { ...ANALISE, veredito: { ...ANALISE.veredito, classificacao: "talvez" } },
+    ],
+    ["corpo que não é objeto", "ok"],
+  ])(
+    "sucesso fora do formato Analise (%s) vira ERRO_INTERNO, sem quebrar a tela",
+    async (_, corpo) => {
+      const fetchFalso = vi.fn<typeof fetch>().mockResolvedValue(resposta(201, corpo));
+      const erro = await criarApiHttp("http://api.teste", fetchFalso)
+        .criarAnalise("https://x.com")
+        .catch((e: unknown) => e);
+
+      expect(erro).toBeInstanceOf(ErroApi);
+      expect(erro).toMatchObject({ codigo: "ERRO_INTERNO" });
+      expect((erro as ErroApi).mensagem).toMatch(/algo deu errado/i);
+    },
+  );
+
   it("falha de rede vira SEM_CONEXAO, que permite tentar de novo", async () => {
     const fetchFalso = vi.fn<typeof fetch>().mockRejectedValue(new TypeError("Failed to fetch"));
     const erro = await criarApiHttp("http://api.teste", fetchFalso)

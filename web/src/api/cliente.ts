@@ -4,6 +4,7 @@ import {
   MENSAGEM_SEM_CONEXAO,
   type Analise,
   type ApiAnalises,
+  type Classificacao,
   type CorpoErro,
 } from "./tipos";
 
@@ -28,6 +29,33 @@ function ehCorpoErro(valor: unknown): valor is CorpoErro {
     typeof erro.codigo === "string" &&
     "mensagem" in erro &&
     typeof erro.mensagem === "string"
+  );
+}
+
+const CLASSIFICACOES: ReadonlySet<unknown> = new Set<Classificacao>([
+  "dangerous",
+  "suspicious",
+  "safe",
+  "inconclusive",
+  "refused",
+]);
+
+function ehObjeto(valor: unknown): valor is Record<string, unknown> {
+  return typeof valor === "object" && valor !== null;
+}
+
+/** Confere o que a tela usa de `Analise`: um corpo fora do formato não pode derrubar o render. */
+function ehAnalise(valor: unknown): valor is Analise {
+  if (!ehObjeto(valor) || typeof valor.id !== "string" || !ehObjeto(valor.veredito)) return false;
+  const v = valor.veredito;
+  return (
+    CLASSIFICACOES.has(v.classificacao) &&
+    typeof v.confianca === "number" &&
+    (v.marca_imitada === null || typeof v.marca_imitada === "string") &&
+    Array.isArray(v.motivos) &&
+    v.motivos.every((m) => typeof m === "string") &&
+    typeof v.recomendacao === "string" &&
+    typeof v.sinais_de_manipulacao === "boolean"
   );
 }
 
@@ -63,7 +91,9 @@ export function criarApiHttp(baseUrl: string, fetchFn: typeof fetch = fetch): Ap
         throw new ErroApi(0, "SEM_CONEXAO", MENSAGEM_SEM_CONEXAO);
       }
       if (!resposta.ok) throw await erroDaResposta(resposta);
-      return (await resposta.json()) as Analise;
+      const corpo: unknown = await resposta.json().catch(() => null);
+      if (!ehAnalise(corpo)) throw new ErroApi(500, "ERRO_INTERNO", MENSAGEM_GENERICA);
+      return corpo;
     },
   };
 }
