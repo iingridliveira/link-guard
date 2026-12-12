@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // `npm run dev`: sobe o site (Vite, :5173) e o backend (tsx watch, :3333) juntos.
 // Ctrl+C encerra os dois; se um cair, o outro também é encerrado.
-// Só o site, com a API simulada: VITE_API_SIMULADA=1 npm run dev -w @link-guard/web
+// Só o site, com a API simulada: defina VITE_API_SIMULADA como 1 e rode `npm run dev -w @link-guard/web`.
 import { spawn } from "node:child_process";
 
 const processos = [
