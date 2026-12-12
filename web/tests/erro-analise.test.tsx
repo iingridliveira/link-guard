@@ -29,7 +29,7 @@ const ANALISE: Analise = {
 /** API que responde, em ordem, com cada item da lista (ErroApi é lançado). */
 function apiEmSequencia(respostas: Array<Analise | ErroApi>) {
   const chamadas: string[] = [];
-  const api: ApiAnalises = {
+  const api: Pick<ApiAnalises, "criarAnalise"> = {
     criarAnalise: async (texto) => {
       chamadas.push(texto);
       const r = respostas[chamadas.length - 1];

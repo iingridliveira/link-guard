@@ -31,7 +31,7 @@ function etapasIniciais(texto: string): Etapa[] {
   ];
 }
 
-export function TelaAnalise({ api }: { api: ApiAnalises }) {
+export function TelaAnalise({ api }: { api: Pick<ApiAnalises, "criarAnalise"> }) {
   const [texto, setTexto] = useState("");
   const [estado, setEstado] = useState<Estado>({ fase: "inicial" });
   const pedidoAtual = useRef(0);
