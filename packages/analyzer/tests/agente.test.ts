@@ -50,6 +50,22 @@ describe("analyzeUrlForAgent (tool analisar_url)", () => {
     expect(resultado.pontuacao).toBeGreaterThanOrEqual(50);
   });
 
+  it("corta a url devolvida em 2 KB, porque ela vai para o contexto do LLM", () => {
+    const longa = `https://itau-seguro-pix.com/?q=${"a".repeat(10_000)}`;
+    const resultado = analyzeUrlForAgent(longa);
+    expect(resultado.url.length).toBeLessThanOrEqual(2048);
+    expect(resultado.url.startsWith("https://itau-seguro-pix.com/?q=aaa")).toBe(true);
+    expect(resultado.url_cortada).toBe(true);
+    // A análise usa a URL inteira, não a cortada.
+    expect(resultado.marca_imitada).toBe("Itaú");
+  });
+
+  it("url curta volta inteira e sem a marca de corte", () => {
+    const resultado = analyzeUrlForAgent("https://www.itau.com.br/");
+    expect(resultado.url).toBe("https://www.itau.com.br/");
+    expect(resultado.url_cortada).toBe(false);
+  });
+
   it("URL inválida não lança: devolve host nulo e um motivo", () => {
     const resultado = analyzeUrlForAgent("não é url");
     expect(resultado.host).toBeNull();

@@ -531,7 +531,10 @@ export function analyzeLinks(links: Array<{ url: string; text?: string }>): Link
  * para virar o retorno da tool `analisar_url` do agente sem conversão.
  */
 export interface AnaliseUrlParaAgente {
+  /** URL analisada, cortada em MAX_URL_PARA_AGENTE caracteres (vai para o contexto do LLM). */
   url: string;
+  /** true se `url` foi cortada; a análise sempre usa a URL inteira. */
+  url_cortada: boolean;
   /** Host como o navegador usa (IDN em punycode, xn--...); null se a URL for inválida. */
   host: string | null;
   /** Host com os caracteres reais (іtau.com.br), para o modelo enxergar o homógrafo. */
@@ -547,6 +550,9 @@ export interface AnaliseUrlParaAgente {
   dominios_oficiais_da_marca: string[];
 }
 
+/** Tamanho máximo da URL devolvida ao agente (~2 KB). */
+export const MAX_URL_PARA_AGENTE = 2048;
+
 /** Analisa uma URL só com as regras locais e devolve um resultado serializável (tool `analisar_url`). Não lança. */
 export function analyzeUrlForAgent(url: string): AnaliseUrlParaAgente {
   const resultado = analyzeLink(url);
@@ -558,7 +564,8 @@ export function analyzeUrlForAgent(url: string): AnaliseUrlParaAgente {
   }
   const marca = resultado.brand ? MARCAS.find((m) => m.nome === resultado.brand) : undefined;
   return {
-    url,
+    url: url.slice(0, MAX_URL_PARA_AGENTE),
+    url_cortada: url.length > MAX_URL_PARA_AGENTE,
     host,
     host_unicode: host === null ? null : decodeHostnameLabels(host),
     dominio_registravel: host === null || isIpAddress(host) ? null : getDomain(host),
