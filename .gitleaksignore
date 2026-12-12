@@ -1,0 +1,3 @@
+# Falsos positivos conhecidos do gitleaks. Um por linha: <commit>:<arquivo>:<regra>:<linha>.
+# Comentário "VITE_API_SIMULADA=1 npm run dev ..." lido como generic-api-key (PR #25, reescrito depois).
+eaffea7ff248d53d836dea0187d7cacd76bd985a:scripts/dev.mjs:generic-api-key:4

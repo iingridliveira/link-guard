@@ -1,0 +1,187 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { TelaAnalise } from "../src/componentes/TelaAnalise";
+import type { Analise, ApiAnalises, Veredito } from "../src/api/tipos";
+
+const MENSAGEM = "Seu Pix foi bloqueado! Regularize agora: https://itau-seguro-pix.com/cpf";
+
+function analise(veredito: Partial<Veredito> = {}, extra: Partial<Analise> = {}): Analise {
+  return {
+    id: "0b6f6a4e-2a1c-4d8e-9a43-3c1f0d5e7a10",
+    criada_em: "2026-12-12T12:00:00.000Z",
+    texto: MENSAGEM,
+    url_analisada: "https://itau-seguro-pix.com/cpf",
+    outras_urls: 0,
+    veredito: {
+      classificacao: "dangerous",
+      confianca: 0.92,
+      marca_imitada: "Itaú",
+      motivos: ["O domínio imita o Itaú", "Foi registrado há 3 dias"],
+      recomendacao: "Não clique no link. Fale com o banco pelo app oficial.",
+      sinais_de_manipulacao: false,
+      ...veredito,
+    },
+    tokens_entrada: 100,
+    tokens_saida: 50,
+    custo_usd: 0.0001,
+    latencia_ms: 1200,
+    ...extra,
+  };
+}
+
+/** API falsa que só responde quando o teste mandar. */
+function apiControlada() {
+  let resolver: (a: Analise) => void = () => {};
+  const textos: string[] = [];
+  const api: ApiAnalises = {
+    criarAnalise: (texto) => {
+      textos.push(texto);
+      return new Promise<Analise>((r) => {
+        resolver = r;
+      });
+    },
+  };
+  return { api, textos, responder: (a: Analise) => resolver(a) };
+}
+
+async function enviar(texto = MENSAGEM) {
+  const usuario = userEvent.setup();
+  await usuario.click(screen.getByLabelText(/mensagem recebida/i));
+  await usuario.paste(texto); // a pessoa cola a mensagem; digitar letra a letra deixava o teste lento
+  await usuario.click(screen.getByRole("button", { name: /analisar/i }));
+  return usuario;
+}
+
+describe("TelaAnalise: formulário", () => {
+  it("o campo tem rótulo visível e o botão envia o texto digitado para a API", async () => {
+    const { api, textos } = apiControlada();
+    render(<TelaAnalise api={api} />);
+    await enviar();
+    expect(textos).toEqual([MENSAGEM]);
+  });
+
+  it("não envia mensagem vazia", async () => {
+    const { api, textos } = apiControlada();
+    render(<TelaAnalise api={api} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: /analisar/i }));
+    expect(textos).toEqual([]);
+  });
+});
+
+describe("AL-06: carregamento com etapas", () => {
+  it("AL-06: mostra o carregamento e as etapas já concluídas enquanto a API não responde", async () => {
+    const { api } = apiControlada();
+    render(<TelaAnalise api={api} />);
+    await enviar();
+
+    const progresso = screen.getByRole("status", { name: /andamento da análise/i });
+    expect(progresso).toHaveAttribute("aria-busy", "true");
+    const etapas = within(progresso).getAllByRole("listitem");
+    expect(etapas).toHaveLength(3);
+    expect(etapas[0]).toHaveTextContent(/link encontrado/i);
+    expect(etapas[0]).toHaveTextContent(/itau-seguro-pix\.com/);
+    expect(etapas[0]).toHaveTextContent(/concluída/i);
+    expect(etapas[1]).toHaveTextContent(/verificação rápida/i);
+    expect(etapas[1]).toHaveTextContent(/concluída/i);
+    expect(etapas[2]).toHaveTextContent(/análise completa/i);
+    expect(etapas[2]).toHaveTextContent(/em andamento/i);
+    expect(screen.getByRole("button", { name: /analisando/i })).toBeDisabled();
+  });
+
+  it("AL-06: as etapas somem quando o resultado chega", async () => {
+    const { api, responder } = apiControlada();
+    render(<TelaAnalise api={api} />);
+    await enviar();
+    responder(analise());
+    await screen.findByRole("heading", { name: /resultado/i });
+    expect(screen.queryByRole("status", { name: /andamento da análise/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("AL-05: veredito", () => {
+  it("AL-05: mostra classificação, confiança, marca imitada, motivos e recomendação", async () => {
+    const { api, responder } = apiControlada();
+    render(<TelaAnalise api={api} />);
+    await enviar();
+    responder(analise());
+
+    const titulo = await screen.findByRole("heading", { name: /resultado/i });
+    const resultado = titulo.closest("section");
+    if (!resultado) throw new Error("resultado sem <section>");
+    const r = within(resultado);
+    expect(r.getByText("Golpe")).toBeInTheDocument();
+    expect(r.getByText(/92%/)).toBeInTheDocument();
+    expect(r.getByText(/imita a marca/i)).toHaveTextContent("Imita a marca: Itaú");
+    const motivos = r.getByRole("list", { name: /motivos/i });
+    expect(
+      within(motivos)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["O domínio imita o Itaú", "Foi registrado há 3 dias"]);
+    expect(r.getByText(/fale com o banco pelo app oficial/i)).toBeInTheDocument();
+    expect(r.getByText("https://itau-seguro-pix.com/cpf")).toBeInTheDocument();
+  });
+
+  it("AL-05: move o foco para o resultado, para leitor de tela e teclado", async () => {
+    const { api, responder } = apiControlada();
+    render(<TelaAnalise api={api} />);
+    await enviar();
+    responder(analise());
+    const titulo = await screen.findByRole("heading", { name: /resultado/i });
+    // o foco vem do useEffect, que pode rodar depois do findByRole (CI mais lento)
+    await waitFor(() => expect(titulo).toHaveFocus());
+  });
+
+  it.each([
+    ["dangerous", "Golpe"],
+    ["suspicious", "Suspeito"],
+    ["safe", "Parece seguro"],
+    ["inconclusive", "Não deu para concluir"],
+    ["refused", "Pedido recusado"],
+  ] as const)('AL-05: %s aparece como "%s"', async (classificacao, rotulo) => {
+    const { api, responder } = apiControlada();
+    render(<TelaAnalise api={api} />);
+    await enviar();
+    responder(analise({ classificacao }));
+    await screen.findByRole("heading", { name: /resultado/i });
+    expect(screen.getByText(rotulo)).toBeInTheDocument();
+  });
+
+  it("AL-05: sem marca imitada, não mostra a linha de marca; e no máximo 5 motivos", async () => {
+    const { api, responder } = apiControlada();
+    render(<TelaAnalise api={api} />);
+    await enviar();
+    responder(
+      analise({ marca_imitada: null, motivos: ["1", "2", "3", "4", "5", "6"] }, { outras_urls: 2 }),
+    );
+    await screen.findByRole("heading", { name: /resultado/i });
+    expect(screen.queryByText(/imita a marca/i)).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole("list", { name: /motivos/i })).getAllByRole("listitem"),
+    ).toHaveLength(5);
+    expect(screen.getByText(/mais 2 links/i)).toBeInTheDocument();
+  });
+
+  it("avisa quando houve tentativa de manipulação na página", async () => {
+    const { api, responder } = apiControlada();
+    render(<TelaAnalise api={api} />);
+    await enviar();
+    responder(analise({ sinais_de_manipulacao: true }));
+    expect(await screen.findByText(/tentou manipular/i)).toBeInTheDocument();
+  });
+});
+
+describe("API-09: texto do agente aparece como texto, nunca como HTML", () => {
+  it("API-09: motivos, recomendação e marca com HTML são exibidos literalmente", async () => {
+    const ataque = '<img src=x onerror="alert(1)">';
+    const { api, responder } = apiControlada();
+    const { container } = render(<TelaAnalise api={api} />);
+    await enviar();
+    responder(analise({ motivos: [ataque], recomendacao: ataque, marca_imitada: ataque }));
+    await screen.findByRole("heading", { name: /resultado/i });
+
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getAllByText(ataque, { exact: false }).length).toBeGreaterThanOrEqual(3);
+  });
+});

@@ -577,3 +577,21 @@ export function analyzeUrlForAgent(url: string): AnaliseUrlParaAgente {
     dominios_oficiais_da_marca: marca ? [...marca.dominios] : [],
   };
 }
+
+const URL_IN_TEXT = /https?:\/\/[^\s<>"'`]+/gi;
+
+/**
+ * URLs http(s) de um texto, na ordem, sem pontuação final colada (API-05).
+ * Mesma regra de extrairUrls do backend; o site usa esta para mostrar o link antes da resposta.
+ */
+export function extractUrls(text: string): string[] {
+  return (text.match(URL_IN_TEXT) ?? [])
+    .map((u) => u.replace(/[.,;:!?)\]}]+$/, ""))
+    .filter((u) => {
+      try {
+        return new URL(u).hostname.length > 0;
+      } catch {
+        return false;
+      }
+    });
+}
