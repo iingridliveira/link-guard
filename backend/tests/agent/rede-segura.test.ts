@@ -265,6 +265,51 @@ describe("AG-13: acesso real (servidor local de teste)", () => {
     expect(r.corpo).toBe("ok");
   });
 
+  it("AG-13: com proxy de ambiente ativo desde a inicialização do processo, a conexão vai ao IP checado", async () => {
+    // NODE_USE_ENV_PROXY é lido quando o Node inicia: só um processo novo prova a regra.
+    // O processo filho também faz um http.get comum, para provar que o proxy de ambiente está ativo nele.
+    const porta = await subir((_req, res) => res.end("alvo"));
+    const proxy = createServer((_req, res) => res.end("proxy"));
+    await new Promise<void>((r) => proxy.listen(0, "127.0.0.1", r));
+    const portaProxy = (proxy.address() as AddressInfo).port;
+    const modulo = new URL("../../src/agent/rede-segura.ts", import.meta.url).href;
+    const script = `
+      import http from "node:http";
+      const { buscarSeguro } = await import(${JSON.stringify(modulo)});
+      const comum = await new Promise((ok, falha) => http.get("http://s.test:${porta}/", (r) => {
+        let b = ""; r.on("data", (c) => (b += c)); r.on("end", () => ok(b));
+      }).on("error", falha));
+      const seguro = await buscarSeguro("http://s.test:${porta}/", {
+        resolvedor: async () => ["127.0.0.1"], permitirIpsParaTeste: ["127.0.0.1"],
+      });
+      console.log(JSON.stringify({ comum, seguro: seguro.corpo }));
+    `;
+    const { execFile } = await import("node:child_process");
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      NODE_USE_ENV_PROXY: "1",
+      HTTP_PROXY: `http://127.0.0.1:${portaProxy}`,
+      http_proxy: `http://127.0.0.1:${portaProxy}`,
+    };
+    delete env.NO_PROXY;
+    delete env.no_proxy;
+    try {
+      const saida = await new Promise<string>((ok, falha) =>
+        execFile(
+          process.execPath,
+          ["--import", "tsx", "--input-type=module", "-e", script],
+          { env, cwd: process.cwd() },
+          (e, out, err) => (e ? falha(new Error(err || e.message)) : ok(out)),
+        ),
+      );
+      const r = JSON.parse(saida.trim().split("\n").pop()!) as { comum: string; seguro: string };
+      expect(r.comum).toBe("proxy");
+      expect(r.seguro).toBe("alvo");
+    } finally {
+      await new Promise<void>((r) => proxy.close(() => r()));
+    }
+  }, 20_000);
+
   it("AG-13: ignora proxy de ambiente; a conexão vai ao IP checado", async () => {
     let chegouNoAlvo = false;
     const porta = await subir((_req, res) => {
@@ -297,5 +342,14 @@ describe("AG-13: acesso real (servidor local de teste)", () => {
       proxy.closeAllConnections();
       await new Promise<void>((r) => proxy.close(() => r()));
     }
+  });
+});
+
+describe("AL-09: faixas IPv6 especiais", () => {
+  it.each(["fec0::1", "ff02::1", "2001:db8::1"])("AL-09: %s é bloqueado", (ip) => {
+    expect(motivoIpBloqueado(ip)).not.toBeNull();
+  });
+  it("AL-09: IPv6 público continua permitido", () => {
+    expect(motivoIpBloqueado("2606:4700:4700::1111")).toBeNull();
   });
 });

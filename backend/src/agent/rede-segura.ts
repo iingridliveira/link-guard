@@ -112,7 +112,10 @@ export function motivoIpBloqueado(ip: string): string | null {
     // Teredo 2001::/32: túnel, sempre recusa.
     if (g[0] === 0x2001 && g[1] === 0) return "endereço Teredo (2001::/32)";
     if ((g[0]! & 0xffc0) === 0xfe80) return "endereço de link-local (fe80::/10)";
+    if ((g[0]! & 0xffc0) === 0xfec0) return "endereço site-local (fec0::/10)";
     if ((g[0]! & 0xfe00) === 0xfc00) return "endereço privado (ULA fc00::/7)";
+    if ((g[0]! & 0xff00) === 0xff00) return "endereço multicast (ff00::/8)";
+    if (g[0] === 0x2001 && g[1] === 0x0db8) return "endereço de documentação (2001:db8::/32)";
     return null;
   }
   return "endereço IP inválido";
