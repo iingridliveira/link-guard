@@ -17,6 +17,9 @@ const EnvSchema = z.object({
     .transform((v) => v === "true"),
   // API-06: tempo máximo de uma análise antes de virar 503 LLM_INDISPONIVEL.
   AGENT_TIMEOUT_MS: z.coerce.number().int().min(1).default(20_000),
+  // AG-12: modelo do provedor e AG-02: limite de iterações do loop do agente.
+  LLM_MODEL: z.string().min(1).default("gemini-3.8-flash"),
+  AGENT_MAX_ITERATIONS: z.coerce.number().int().min(1).max(50).default(8),
   // Saltos de proxy confiáveis à frente do backend (0 = desligado: X-Forwarded-For é ignorado).
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
 });
@@ -31,6 +34,8 @@ export interface Config {
   retencaoAgendada: boolean;
   agentTimeoutMs: number;
   trustProxy: number;
+  llmModelo: string;
+  agentMaxIteracoes: number;
 }
 
 export function carregarConfig(env: Record<string, string | undefined> = process.env): Config {
@@ -47,5 +52,7 @@ export function carregarConfig(env: Record<string, string | undefined> = process
     retencaoAgendada: e.RETENCAO_AGENDADA,
     agentTimeoutMs: e.AGENT_TIMEOUT_MS,
     trustProxy: e.TRUST_PROXY,
+    llmModelo: e.LLM_MODEL,
+    agentMaxIteracoes: e.AGENT_MAX_ITERATIONS,
   };
 }
