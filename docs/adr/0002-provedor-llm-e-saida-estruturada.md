@@ -29,6 +29,10 @@ Loop próprio (2) e veredito pela tool final (b). Provedor padrão: **Gemini API
 pela camada gratuita para desenvolvimento. `LLM_PROVIDER` e `LLM_MODEL` escolhem o adaptador e o modelo; um segundo adaptador
 (OpenAI ou Anthropic) é opcional e só entra se o primeiro der problema.
 
+**SDK em vez de REST:** o adaptador usa `@google/genai` (SDK oficial) e não chamadas REST à mão, porque ele dá function calling
+tipado, `usageMetadata` (tokens para o custo, AG-11) e `thoughtSignature` preservada entre turnos; o SDK fica isolado em
+`llm/gemini.ts`, e o loop só conhece o `AdaptadorLLM` (AG-14).
+
 **Modelo fixo:** `LLM_MODEL=gemini-3.8-flash`, em todos os ambientes (desenvolvimento, CI e produção). Aliases que mudam de destino
 sozinhos, como `gemini-flash-latest`, são **proibidos**: os evals só comparam resultados entre execuções se o modelo for estável.
 Trocar de modelo é uma decisão nova (atualiza este ADR e roda os evals de novo).
