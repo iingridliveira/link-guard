@@ -1,6 +1,7 @@
 import { analyzeLink, extractUrls } from "@link-guard/analyzer";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { ErroApi, MENSAGEM_GENERICA, type Analise, type ApiAnalises } from "../api/tipos";
+import { ErroAnalise } from "./ErroAnalise";
 import { EtapasAnalise, type Etapa } from "./EtapasAnalise";
 import { Veredito } from "./Veredito";
 
@@ -10,7 +11,7 @@ type Estado =
   | { fase: "inicial" }
   | { fase: "carregando"; etapas: Etapa[] }
   | { fase: "resultado"; analise: Analise }
-  | { fase: "erro"; erro: ErroApi };
+  | { fase: "erro"; erro: ErroApi; recebidoEm: number };
 
 /** Etapas que o navegador conclui na hora; a última espera o backend (a API não informa progresso). */
 function etapasIniciais(texto: string): Etapa[] {
@@ -47,7 +48,7 @@ export function TelaAnalise({ api }: { api: ApiAnalises }) {
       if (pedido === pedidoAtual.current) setEstado({ fase: "resultado", analise });
     } catch (err) {
       const erro = err instanceof ErroApi ? err : new ErroApi(0, "ERRO_INTERNO", MENSAGEM_GENERICA);
-      if (pedido === pedidoAtual.current) setEstado({ fase: "erro", erro });
+      if (pedido === pedidoAtual.current) setEstado({ fase: "erro", erro, recebidoEm: Date.now() });
     }
   }
 
@@ -84,9 +85,11 @@ export function TelaAnalise({ api }: { api: ApiAnalises }) {
       {estado.fase === "carregando" && <EtapasAnalise etapas={estado.etapas} />}
       {estado.fase === "resultado" && <Veredito analise={estado.analise} />}
       {estado.fase === "erro" && (
-        <div className="erro" role="alert">
-          <p>{estado.erro.mensagem}</p>
-        </div>
+        <ErroAnalise
+          erro={estado.erro}
+          recebidoEm={estado.recebidoEm}
+          aoTentarDeNovo={() => void analisar()}
+        />
       )}
     </>
   );

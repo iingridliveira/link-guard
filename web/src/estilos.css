@@ -299,3 +299,23 @@ button:disabled {
     font-size: 2.25rem;
   }
 }
+
+/* Erro (AL-10) */
+.erro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+  margin-top: var(--espaco-6);
+  padding: var(--espaco-3) var(--espaco-4);
+  color: var(--cor-golpe);
+  background: var(--cor-golpe-fundo);
+  border: 1px solid var(--cor-golpe);
+  border-radius: var(--raio);
+}
+
+.erro__mensagem {
+  margin: 0;
+  font-weight: 600;
+}
