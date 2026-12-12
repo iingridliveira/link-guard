@@ -100,6 +100,8 @@ describe("repositório de análises", () => {
     const outro = randomUUID();
     for (let i = 0; i < 55; i++) {
       await repo.criar(cliente, nova({ url_analisada: `https://e.example/${i}`, tool_calls: [] }));
+      // criada_em tem resolução de ms: sem a pausa, empates deixam a ordem indefinida (falhava às vezes no CI)
+      await new Promise((r) => setTimeout(r, 2));
     }
     await repo.criar(outro, nova());
     const itens = await repo.listar(cliente);
