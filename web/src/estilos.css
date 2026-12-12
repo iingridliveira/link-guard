@@ -1,0 +1,70 @@
+/* Tokens: escala de espaço de 0,25rem, cores com contraste AA sobre o fundo. */
+:root {
+  --espaco-1: 0.25rem;
+  --espaco-2: 0.5rem;
+  --espaco-3: 0.75rem;
+  --espaco-4: 1rem;
+  --espaco-6: 1.5rem;
+  --espaco-8: 2rem;
+
+  --cor-texto: #1c1f23;
+  --cor-texto-suave: #4a5058;
+  --cor-fundo: #f6f7f9;
+  --cor-superficie: #ffffff;
+  --cor-borda: #c9ced6;
+  --cor-acao: #0b5cad;
+  --cor-acao-hover: #084a8c;
+  --cor-foco: #0b5cad;
+
+  --cor-golpe: #b3261e;
+  --cor-golpe-fundo: #fdecea;
+  --cor-suspeito: #8a5300;
+  --cor-suspeito-fundo: #fff4e0;
+  --cor-seguro: #1e6b34;
+  --cor-seguro-fundo: #e8f5ec;
+  --cor-neutro: #4a5058;
+  --cor-neutro-fundo: #eef0f3;
+
+  --raio: 6px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  color: var(--cor-texto);
+  background: var(--cor-fundo);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.pagina {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: var(--espaco-6) var(--espaco-4) var(--espaco-8);
+}
+
+.cabecalho h1 {
+  margin: 0 0 var(--espaco-2);
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+.subtitulo {
+  margin: 0 0 var(--espaco-6);
+  color: var(--cor-texto-suave);
+}
+
+:focus-visible {
+  outline: 3px solid var(--cor-foco);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
