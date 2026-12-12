@@ -1,0 +1,96 @@
+import { analyzeLink, extractUrls } from "@link-guard/analyzer";
+import { useId, useRef, useState, type FormEvent } from "react";
+import { ErroApi, MENSAGEM_GENERICA, type Analise, type ApiAnalises } from "../api/tipos";
+import { ErroAnalise } from "./ErroAnalise";
+import { EtapasAnalise, type Etapa } from "./EtapasAnalise";
+import { Veredito } from "./Veredito";
+
+const LIMITE = 5000;
+
+type Estado =
+  | { fase: "inicial" }
+  | { fase: "carregando"; etapas: Etapa[] }
+  | { fase: "resultado"; analise: Analise }
+  | { fase: "erro"; erro: ErroApi; recebidoEm: number };
+
+/** Etapas que o navegador conclui na hora; a última espera o backend (a API não informa progresso). */
+function etapasIniciais(texto: string): Etapa[] {
+  const [url] = extractUrls(texto);
+  if (url === undefined) {
+    return [{ titulo: "Enviando a mensagem para análise", estado: "em-andamento" }];
+  }
+  analyzeLink(url); // verificação rápida local: mesmas regras da extensão
+  return [
+    { titulo: "Link encontrado", detalhe: url, estado: "concluida" },
+    { titulo: "Verificação rápida no seu navegador", estado: "concluida" },
+    {
+      titulo: "Análise completa",
+      detalhe: "registro do domínio, certificados e conteúdo da página",
+      estado: "em-andamento",
+    },
+  ];
+}
+
+export function TelaAnalise({ api }: { api: ApiAnalises }) {
+  const [texto, setTexto] = useState("");
+  const [estado, setEstado] = useState<Estado>({ fase: "inicial" });
+  const pedidoAtual = useRef(0);
+  const idCampo = useId();
+  const idAjuda = useId();
+  const carregando = estado.fase === "carregando";
+
+  async function analisar() {
+    if (texto.trim() === "" || carregando) return;
+    const pedido = ++pedidoAtual.current;
+    setEstado({ fase: "carregando", etapas: etapasIniciais(texto) });
+    try {
+      const analise = await api.criarAnalise(texto);
+      if (pedido === pedidoAtual.current) setEstado({ fase: "resultado", analise });
+    } catch (err) {
+      const erro = err instanceof ErroApi ? err : new ErroApi(0, "ERRO_INTERNO", MENSAGEM_GENERICA);
+      if (pedido === pedidoAtual.current) setEstado({ fase: "erro", erro, recebidoEm: Date.now() });
+    }
+  }
+
+  function aoEnviar(evento: FormEvent) {
+    evento.preventDefault();
+    void analisar();
+  }
+
+  return (
+    <>
+      <form className="formulario" onSubmit={aoEnviar} noValidate>
+        <label htmlFor={idCampo}>Mensagem recebida</label>
+        <p id={idAjuda} className="ajuda">
+          Cole o texto inteiro, com o link. Até {LIMITE.toLocaleString("pt-BR")} caracteres.
+        </p>
+        <textarea
+          id={idCampo}
+          aria-describedby={idAjuda}
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          rows={6}
+          placeholder="Ex.: Seu Pix foi bloqueado. Regularize em https://..."
+        />
+        <div className="formulario__rodape">
+          <span className={texto.length > LIMITE ? "contador contador--excedido" : "contador"}>
+            {texto.length.toLocaleString("pt-BR")}/{LIMITE.toLocaleString("pt-BR")}
+          </span>
+          <button type="submit" disabled={carregando}>
+            {carregando ? "Analisando…" : "Analisar"}
+          </button>
+        </div>
+      </form>
+
+      {estado.fase === "carregando" && <EtapasAnalise etapas={estado.etapas} />}
+      {estado.fase === "resultado" && <Veredito analise={estado.analise} />}
+      {estado.fase === "erro" && (
+        <ErroAnalise
+          erro={estado.erro}
+          recebidoEm={estado.recebidoEm}
+          aoTentarDeNovo={() => void analisar()}
+        />
+      )}
+    </>
+  );
+}

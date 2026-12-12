@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeUrlForAgent } from "../src/analyzer";
+import { analyzeUrlForAgent, extractUrls } from "../src/analyzer";
 
 /** Serializável = sobrevive a JSON sem perder nada (sem undefined, função, Date, Map...). */
 function idaEVoltaJson(valor: unknown): unknown {
@@ -72,5 +72,17 @@ describe("analyzeUrlForAgent (tool analisar_url)", () => {
     expect(resultado.dominio_registravel).toBeNull();
     expect(resultado.classificacao).not.toBe("safe");
     expect(resultado.motivos.length).toBeGreaterThan(0);
+  });
+});
+
+describe("extractUrls", () => {
+  it("API-05: devolve as URLs http(s) na ordem, sem pontuação final colada", () => {
+    expect(
+      extractUrls("Veja https://a.com/x, depois http://b.com.br). E www.c.com e ftp://d.com"),
+    ).toEqual(["https://a.com/x", "http://b.com.br"]);
+  });
+
+  it("texto sem link devolve lista vazia", () => {
+    expect(extractUrls("oi, tudo bem?")).toEqual([]);
   });
 });
