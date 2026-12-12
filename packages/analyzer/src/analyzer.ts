@@ -4,7 +4,7 @@
  * in plain Node and reusable from the content script, background worker, and popup.
  */
 
-import { getDomainWithoutSuffix, getPublicSuffix, getSubdomain } from "tldts";
+import { getDomain, getDomainWithoutSuffix, getPublicSuffix, getSubdomain } from "tldts";
 import catalogo from "../../../data/brands.json" with { type: "json" };
 
 export type Verdict = "safe" | "suspicious" | "dangerous";
@@ -519,4 +519,49 @@ export function analyzeLink(rawUrl: string, linkText?: string): LinkAnalysisResu
 
 export function analyzeLinks(links: Array<{ url: string; text?: string }>): LinkAnalysisResult[] {
   return links.map((link) => analyzeLink(link.url, link.text));
+}
+
+/**
+ * Resultado de `analyzeUrlForAgent`: só tipos JSON (string, number, boolean, null, arrays),
+ * para virar o retorno da tool `analisar_url` do agente sem conversão.
+ */
+export interface AnaliseUrlParaAgente {
+  url: string;
+  /** Host como o navegador usa (IDN em punycode, xn--...); null se a URL for inválida. */
+  host: string | null;
+  /** Host com os caracteres reais (іtau.com.br), para o modelo enxergar o homógrafo. */
+  host_unicode: string | null;
+  dominio_registravel: string | null;
+  /** O host é de um domínio oficial do catálogo (ou subdomínio dele). */
+  dominio_oficial: boolean;
+  classificacao: Verdict;
+  pontuacao: number;
+  motivos: string[];
+  marca_imitada: string | null;
+  /** Domínios oficiais da marca imitada (vazio se nenhuma). */
+  dominios_oficiais_da_marca: string[];
+}
+
+/** Analisa uma URL só com as regras locais e devolve um resultado serializável (tool `analisar_url`). Não lança. */
+export function analyzeUrlForAgent(url: string): AnaliseUrlParaAgente {
+  const resultado = analyzeLink(url);
+  let host: string | null;
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    host = null;
+  }
+  const marca = resultado.brand ? MARCAS.find((m) => m.nome === resultado.brand) : undefined;
+  return {
+    url,
+    host,
+    host_unicode: host === null ? null : decodeHostnameLabels(host),
+    dominio_registravel: host === null || isIpAddress(host) ? null : getDomain(host),
+    dominio_oficial: host !== null && isOfficialHostname(host),
+    classificacao: resultado.verdict,
+    pontuacao: resultado.score,
+    motivos: [...resultado.reasons],
+    marca_imitada: marca?.nome ?? null,
+    dominios_oficiais_da_marca: marca ? [...marca.dominios] : [],
+  };
 }
