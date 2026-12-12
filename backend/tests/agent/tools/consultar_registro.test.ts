@@ -105,6 +105,27 @@ describe("consultar_registro", () => {
     });
   });
 
+  it("AG-07: texto vindo do RDAP é cortado (registrador até 200, status e datas também)", async () => {
+    const longo = {
+      ...rdapGenerico,
+      status: ["x".repeat(500)],
+      entities: [
+        {
+          roles: ["registrar"],
+          vcardArray: ["vcard", [["fn", {}, "text", "R".repeat(5000)]]],
+        },
+      ],
+    };
+    const r = await ferramenta(() => Promise.resolve(resposta(200, longo))).executar({
+      dominio: "example.com",
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const d = r.dados as { registrador: string; status: string[] };
+    expect(d.registrador.length).toBe(200);
+    expect(d.status[0]!.length).toBeLessThanOrEqual(200);
+  });
+
   it("AG-05: 404 vira encontrado:false", async () => {
     const r = await ferramenta(() => Promise.resolve(resposta(404, ""))).executar({
       dominio: "naoexiste.com",

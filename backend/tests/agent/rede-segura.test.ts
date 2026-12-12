@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
-import { buscarSeguro, RedeSeguraErro } from "../../src/agent/rede-segura.js";
+import { buscarSeguro, motivoIpBloqueado, RedeSeguraErro } from "../../src/agent/rede-segura.js";
 
 const resolverPara = (ips: string[]) => async () => ips;
 
@@ -30,11 +30,31 @@ describe("AL-09: faixas de IP bloqueadas", () => {
     ["ULA fd", "fd12:3456::1"],
     ["IPv4 mapeado", "::ffff:127.0.0.1"],
     ["IPv4 mapeado privado (hex)", "::ffff:a00:1"],
+    ["IPv4 mapeado ::ffff:0:a.b.c.d", "::ffff:0:127.0.0.1"],
+    ["IPv4 mapeado ::ffff:0:a.b.c.d (hex)", "::ffff:0:a00:1"],
+    ["NAT64 64:ff9b::/96 loopback", "64:ff9b::7f00:1"],
+    ["NAT64 64:ff9b::/96 privado", "64:ff9b::10.0.0.1"],
+    ["NAT64 local 64:ff9b:1::/48", "64:ff9b:1::a00:1"],
+    ["6to4 2002::/16 loopback", "2002:7f00:1::"],
+    ["6to4 2002::/16 metadata", "2002:a9fe:a9fe::1"],
+    ["Teredo 2001::/32", "2001:0:4136:e378:8000:63bf:3fff:fdd2"],
+    ["0.0.0.0/8", "0.1.2.3"],
+    ["192.0.0.0/24", "192.0.0.8"],
+    ["TEST-NET-1 192.0.2.0/24", "192.0.2.10"],
+    ["198.18.0.0/15", "198.18.0.1"],
+    ["198.18.0.0/15 fim", "198.19.255.254"],
+    ["TEST-NET-2 198.51.100.0/24", "198.51.100.7"],
+    ["TEST-NET-3 203.0.113.0/24", "203.0.113.9"],
+    ["multicast 224.0.0.0/4", "224.0.0.1"],
+    ["multicast fim", "239.255.255.250"],
+    ["reservado 240.0.0.0/4", "240.0.0.1"],
+    ["broadcast", "255.255.255.255"],
   ];
   for (const [nome, ip] of bloqueados) {
     it(`AL-09: recusa ${nome} (${ip})`, async () => {
+      expect(motivoIpBloqueado(ip)).not.toBeNull();
       const erro = await recusa("https://exemplo.com.br/", [ip]);
-      expect(erro.motivo).toMatch(/\S/);
+      expect(erro.motivo).toMatch(/não permitido/);
     });
   }
 
@@ -60,8 +80,30 @@ describe("AL-09: faixas de IP bloqueadas", () => {
     await recusa("file:///etc/passwd");
   });
 
-  it("AL-09: recusa URL inválida e aceita IP público sem erro de checagem", async () => {
+  it("AL-09: recusa URL inválida", async () => {
     await recusa("não é url");
+  });
+
+  it("AL-09: IP público não é recusado pela checagem de IP", () => {
+    expect(motivoIpBloqueado("93.184.215.14")).toBeNull();
+    expect(motivoIpBloqueado("2606:2800:220:1::1")).toBeNull();
+    expect(motivoIpBloqueado("::ffff:93.184.215.14")).toBeNull();
+    expect(motivoIpBloqueado("64:ff9b::5db8:d70e")).toBeNull();
+  });
+
+  it("AL-09: IP público devolvido pelo resolvedor passa pela checagem (a recusa, se houver, vem da rede)", async () => {
+    const erro = await buscarSeguro("http://publico.test/", {
+      resolvedor: resolverPara(["93.184.215.14"]),
+      timeoutMs: 200,
+    }).catch((e: unknown) => e);
+    if (erro instanceof RedeSeguraErro) expect(erro.motivo).not.toMatch(/não permitido|porta/i);
+  });
+
+  it("AL-09: URL com credenciais (user:pass@) é recusada com motivo em pt-BR", async () => {
+    const erro = await recusa("https://usuario:senha@exemplo.com.br/");
+    expect(erro.motivo).toMatch(/credenciais/i);
+    const so = await recusa("https://usuario@exemplo.com.br/");
+    expect(so.motivo).toMatch(/credenciais/i);
   });
 });
 
@@ -173,11 +215,87 @@ describe("AG-13: acesso real (servidor local de teste)", () => {
     expect(Date.now() - t).toBeLessThan(2000);
   });
 
-  it("AG-13: sem a opção de teste, 127.0.0.1 continua bloqueado", async () => {
+  it("AG-13: sem a opção de teste, 127.0.0.1 continua bloqueado (pelo IP, não pela porta)", async () => {
     const porta = await subir((_req, res) => res.end("ok"));
     const erro = await buscarSeguro(`http://s.test:${porta}/`, {
       resolvedor: resolverPara(["127.0.0.1"]),
     }).catch((e: unknown) => e);
     expect(erro).toBeInstanceOf(RedeSeguraErro);
+    expect((erro as RedeSeguraErro).motivo).toMatch(/loopback/i);
+  });
+
+  it("AG-13: o timeout de 5 s também cobre o DNS (resolvedor que nunca responde)", async () => {
+    const t = Date.now();
+    const erro = await buscarSeguro("http://dns-lento.test/", {
+      resolvedor: () => new Promise<string[]>(() => {}),
+      timeoutMs: 300,
+    }).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(RedeSeguraErro);
+    expect((erro as RedeSeguraErro).motivo).toMatch(/tempo/i);
+    expect(Date.now() - t).toBeLessThan(2000);
+  });
+
+  it("AG-13: pede accept-encoding: identity e nunca envia Authorization", async () => {
+    let cabecalhos: Record<string, unknown> = {};
+    const porta = await subir((req, res) => {
+      cabecalhos = req.headers;
+      res.end("ok");
+    });
+    await buscarSeguro(`http://s.test:${porta}/`, opcoes);
+    expect(cabecalhos["accept-encoding"]).toBe("identity");
+    expect(cabecalhos.authorization).toBeUndefined();
+  });
+
+  it("AG-13: recusa content-encoding diferente de identity (bomba de descompressão)", async () => {
+    const porta = await subir((_req, res) => {
+      res.writeHead(200, { "content-encoding": "gzip", "content-type": "text/html" });
+      res.end(Buffer.from([0x1f, 0x8b, 0x08, 0, 0, 0, 0, 0]));
+    });
+    const erro = await buscarSeguro(`http://s.test:${porta}/`, opcoes).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(RedeSeguraErro);
+    expect((erro as RedeSeguraErro).motivo).toMatch(/codifica|compact/i);
+  });
+
+  it("AG-13: aceita content-encoding: identity explícito", async () => {
+    const porta = await subir((_req, res) => {
+      res.writeHead(200, { "content-encoding": "identity" });
+      res.end("ok");
+    });
+    const r = await buscarSeguro(`http://s.test:${porta}/`, opcoes);
+    expect(r.corpo).toBe("ok");
+  });
+
+  it("AG-13: ignora proxy de ambiente; a conexão vai ao IP checado", async () => {
+    let chegouNoAlvo = false;
+    const porta = await subir((_req, res) => {
+      chegouNoAlvo = true;
+      res.end("alvo");
+    });
+    let chegouNoProxy = false;
+    const proxy = createServer((_req, res) => {
+      chegouNoProxy = true;
+      res.end("proxy");
+    });
+    await new Promise<void>((r) => proxy.listen(0, "127.0.0.1", r));
+    const portaProxy = (proxy.address() as AddressInfo).port;
+    const chaves = ["HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "NODE_USE_ENV_PROXY"];
+    const antes = Object.fromEntries(chaves.map((k) => [k, process.env[k]]));
+    for (const k of chaves.slice(0, 4)) process.env[k] = `http://127.0.0.1:${portaProxy}`;
+    process.env.NODE_USE_ENV_PROXY = "1";
+    delete process.env.NO_PROXY;
+    delete process.env.no_proxy;
+    try {
+      const r = await buscarSeguro(`http://s.test:${porta}/`, opcoes);
+      expect(r.corpo).toBe("alvo");
+      expect(chegouNoAlvo).toBe(true);
+      expect(chegouNoProxy).toBe(false);
+    } finally {
+      for (const k of chaves) {
+        if (antes[k] === undefined) delete process.env[k];
+        else process.env[k] = antes[k];
+      }
+      proxy.closeAllConnections();
+      await new Promise<void>((r) => proxy.close(() => r()));
+    }
   });
 });

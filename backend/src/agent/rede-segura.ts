@@ -1,7 +1,9 @@
 import { lookup as dnsLookup } from "node:dns/promises";
-import { request as httpRequest } from "node:http";
-import { request as httpsRequest } from "node:https";
+import { Agent as HttpAgent, request as httpRequest } from "node:http";
+import { Agent as HttpsAgent, request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
+
+type LookupFunction = NonNullable<import("node:net").TcpSocketConnectOpts["lookup"]>;
 
 // Único caminho de rede das tools (AL-09, AG-13): checa o IP resolvido, conecta nesse mesmo IP
 // (contra DNS rebinding) e aplica timeout, limite de redirecionamentos e de tamanho.
@@ -38,14 +40,21 @@ const resolvedorPadrao = async (hostname: string): Promise<string[]> =>
   (await dnsLookup(hostname, { all: true, verbatim: true })).map((e) => e.address);
 
 function ipv4Bloqueado(partes: number[]): string | null {
-  const [a, b] = partes as [number, number, number, number];
-  if (a === 0) return "endereço 0.0.0.0";
+  const [a, b, c] = partes as [number, number, number, number];
+  if (a === 0) return "endereço 0.0.0.0/8";
   if (a === 127) return "endereço de loopback";
   if (a === 10) return "rede privada (10.0.0.0/8)";
   if (a === 172 && b >= 16 && b <= 31) return "rede privada (172.16.0.0/12)";
   if (a === 192 && b === 168) return "rede privada (192.168.0.0/16)";
   if (a === 169 && b === 254) return "endereço de link-local (169.254.0.0/16)";
   if (a === 100 && b >= 64 && b <= 127) return "rede CGNAT (100.64.0.0/10)";
+  if (a === 192 && b === 0 && c === 0) return "faixa reservada (192.0.0.0/24)";
+  if (a === 192 && b === 0 && c === 2) return "faixa de documentação (192.0.2.0/24)";
+  if (a === 198 && (b === 18 || b === 19)) return "faixa de testes de rede (198.18.0.0/15)";
+  if (a === 198 && b === 51 && c === 100) return "faixa de documentação (198.51.100.0/24)";
+  if (a === 203 && b === 0 && c === 113) return "faixa de documentação (203.0.113.0/24)";
+  if (a >= 224 && a <= 239) return "endereço multicast (224.0.0.0/4)";
+  if (a >= 240) return "faixa reservada (240.0.0.0/4)";
   return null;
 }
 
@@ -80,13 +89,28 @@ export function motivoIpBloqueado(ip: string): string | null {
     if (!g) return "endereço IPv6 inválido";
     if (g.every((n) => n === 0)) return "endereço :: (não especificado)";
     if (g.slice(0, 7).every((n) => n === 0) && g[7] === 1) return "endereço de loopback";
-    // IPv4 mapeado (::ffff:a.b.c.d) e compatível (::a.b.c.d): vale a regra do IPv4 embutido.
-    if (g.slice(0, 5).every((n) => n === 0) && (g[5] === 0xffff || g[5] === 0)) {
-      const v4 = [g[6]! >> 8, g[6]! & 255, g[7]! >> 8, g[7]! & 255];
+    // IPv4 embutido em IPv6: vale a mesma regra do IPv4.
+    const doisGrupos = (hi: number, lo: number) => [hi >> 8, hi & 255, lo >> 8, lo & 255];
+    const embutido = (v4: number[]) => {
       const motivo = ipv4Bloqueado(v4);
-      if (motivo) return `${motivo} (IPv4 dentro de IPv6)`;
-      return null;
+      return motivo ? `${motivo} (IPv4 dentro de IPv6)` : null;
+    };
+    // Mapeado (::ffff:a.b.c.d), compatível (::a.b.c.d) e SIIT (::ffff:0:a.b.c.d).
+    if (g.slice(0, 5).every((n) => n === 0) && (g[5] === 0xffff || g[5] === 0)) {
+      return embutido(doisGrupos(g[6]!, g[7]!));
     }
+    if (g.slice(0, 4).every((n) => n === 0) && g[4] === 0xffff && g[5] === 0) {
+      return embutido(doisGrupos(g[6]!, g[7]!));
+    }
+    // NAT64 64:ff9b::/96 (IPv4 nos 32 bits finais) e 64:ff9b:1::/48 (uso local: sempre recusa).
+    if (g[0] === 0x64 && g[1] === 0xff9b) {
+      if (g[2] === 1) return "faixa NAT64 de uso local (64:ff9b:1::/48)";
+      if (g.slice(2, 6).every((n) => n === 0)) return embutido(doisGrupos(g[6]!, g[7]!));
+    }
+    // 6to4 2002::/16: IPv4 nos bits 16 a 47.
+    if (g[0] === 0x2002) return embutido(doisGrupos(g[1]!, g[2]!)) ?? null;
+    // Teredo 2001::/32: túnel, sempre recusa.
+    if (g[0] === 0x2001 && g[1] === 0) return "endereço Teredo (2001::/32)";
     if ((g[0]! & 0xffc0) === 0xfe80) return "endereço de link-local (fe80::/10)";
     if ((g[0]! & 0xfe00) === 0xfc00) return "endereço privado (ULA fc00::/7)";
     return null;
@@ -94,10 +118,29 @@ export function motivoIpBloqueado(ip: string): string | null {
   return "endereço IP inválido";
 }
 
-async function validarEResolver(url: URL, op: OpcoesRedeSegura): Promise<string> {
+/** Espera a promessa, mas aborta junto com o sinal (o timeout cobre também o DNS). */
+function comSinal<T>(promessa: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const abortar = () => reject(signal.reason);
+    if (signal.aborted) return abortar();
+    signal.addEventListener("abort", abortar, { once: true });
+    promessa.then(resolve, reject).finally(() => signal.removeEventListener("abort", abortar));
+  });
+}
+
+async function validarEResolver(
+  url: URL,
+  op: OpcoesRedeSegura,
+  signal: AbortSignal,
+): Promise<string> {
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new RedeSeguraErro(
       `Só links http e https podem ser analisados (recebido: ${url.protocol}).`,
+    );
+  }
+  if (url.username !== "" || url.password !== "") {
+    throw new RedeSeguraErro(
+      "Links com usuário e senha embutidos (usuario:senha@) não são acessados: credenciais na URL são sinal de golpe.",
     );
   }
   const hostname = url.hostname
@@ -115,18 +158,24 @@ async function validarEResolver(url: URL, op: OpcoesRedeSegura): Promise<string>
 
   const ips = isIP(hostname)
     ? [hostname]
-    : await (op.resolvedor ?? resolvedorPadrao)(hostname).catch(() => []);
+    : await comSinal(
+        (op.resolvedor ?? resolvedorPadrao)(hostname).catch((e: unknown) => {
+          if (signal.aborted) throw e;
+          return [] as string[];
+        }),
+        signal,
+      );
   if (ips.length === 0) throw new RedeSeguraErro("Não foi possível resolver o endereço do link.");
 
-  const todosLiberados = ips.every((ip) => liberados.includes(ip));
-  if (!todosLiberados && porta !== 80 && porta !== 443) {
-    throw new RedeSeguraErro(`A porta ${porta} não é permitida; só acessamos as portas 80 e 443.`);
-  }
   for (const ip of ips) {
     if (liberados.includes(ip)) continue;
     const motivo = motivoIpBloqueado(ip);
     if (motivo)
       throw new RedeSeguraErro(`O link aponta para um endereço não permitido (${motivo}).`);
+  }
+  const todosLiberados = ips.every((ip) => liberados.includes(ip));
+  if (!todosLiberados && porta !== 80 && porta !== 443) {
+    throw new RedeSeguraErro(`A porta ${porta} não é permitida; só acessamos as portas 80 e 443.`);
   }
   return ips[0]!;
 }
@@ -140,31 +189,47 @@ interface Passo {
 }
 
 function requisitar(url: URL, ip: string, signal: AbortSignal): Promise<Passo> {
-  return new Promise((resolve, reject) => {
+  // Conexão fixa no IP já checado: nunca consulta o DNS de novo. Host e SNI seguem o nome original.
+  const lookup: LookupFunction = (_h, opts, cb) => {
+    const familia = isIP(ip);
+    if ((opts as { all?: boolean }).all) {
+      (cb as unknown as (e: null, r: Array<{ address: string; family: number }>) => void)(null, [
+        { address: ip, family: familia },
+      ]);
+    } else {
+      cb(null, ip, familia);
+    }
+  };
+  // Agent próprio em toda requisição: o agent global pode ter proxy de ambiente (HTTP_PROXY,
+  // HTTPS_PROXY, NODE_USE_ENV_PROXY) e o proxy resolveria o nome por conta própria.
+  const agent = new (url.protocol === "https:" ? HttpsAgent : HttpAgent)({ lookup });
+  return new Promise<Passo>((resolve, reject) => {
     const req = (url.protocol === "https:" ? httpsRequest : httpRequest)(
       url,
       {
         method: "GET",
         signal,
+        agent,
         headers: {
           "user-agent": "LinkGuard/1.0",
           accept: "text/html,*/*;q=0.5",
           "accept-encoding": "identity",
         },
-        // Conexão fixa no IP já checado: nunca consulta o DNS de novo. Host e SNI seguem o nome original.
-        lookup: (_h, opts, cb) => {
-          const familia = isIP(ip);
-          if ((opts as { all?: boolean }).all) {
-            (cb as unknown as (e: null, r: Array<{ address: string; family: number }>) => void)(
-              null,
-              [{ address: ip, family: familia }],
-            );
-          } else {
-            cb(null, ip, familia);
-          }
-        },
+        lookup,
       },
       (res) => {
+        const codificacao = String(res.headers["content-encoding"] ?? "")
+          .trim()
+          .toLowerCase();
+        if (codificacao !== "" && codificacao !== "identity") {
+          res.destroy();
+          reject(
+            new RedeSeguraErro(
+              `A página veio compactada (${codificacao.slice(0, 30)}), e só aceitamos conteúdo sem compactação.`,
+            ),
+          );
+          return;
+        }
         const pedacos: Buffer[] = [];
         let total = 0;
         let truncado = false;
@@ -200,7 +265,7 @@ function requisitar(url: URL, ip: string, signal: AbortSignal): Promise<Passo> {
     );
     req.on("error", reject);
     req.end();
-  });
+  }).finally(() => agent.destroy());
 }
 
 export async function buscarSeguro(
@@ -224,7 +289,7 @@ export async function buscarSeguro(
       throw new RedeSeguraErro("O link não é uma URL válida.");
     }
     for (let redirecionamentos = 0; ; redirecionamentos++) {
-      const ip = await validarEResolver(url, op);
+      const ip = await validarEResolver(url, op, controle.signal);
       const passo = await requisitar(url, ip, controle.signal);
       if (passo.status >= 300 && passo.status < 400 && passo.location) {
         if (redirecionamentos >= MAX_REDIRECIONAMENTOS) {

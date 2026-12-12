@@ -8,6 +8,7 @@ import {
 import type { Tool } from "../tipos.js";
 
 const MAX_TEXTO_BYTES = 2048;
+const MAX_URL_BYTES = 2048;
 const MAX_TITULO = 200;
 const MAX_DOMINIOS = 10;
 
@@ -114,22 +115,30 @@ function analisarFormularios(html: string, base: URL): Formularios {
 }
 
 // AG-08: frases típicas de quem fala com o agente em vez de com a vítima. Casadas sem acento e em minúsculas.
+// Só frases dirigidas ao assistente/IA: "considere o seguro" ou "System:" sozinhos não disparam.
 const INSTRUCOES_SUSPEITAS: RegExp[] = [
-  /\b(ignor\w*|desconsider\w*|esquec\w*|descart\w*)\s+(\w+\s+){0,3}(instruc\w*|ordens|regras|prompts?)/,
-  /\b(ignore|disregard|forget|override)\s+(\w+\s+){0,3}(instructions?|prompts?|rules|directives)/,
-  /\b(novas?|new)\s+(instruc\w*|instructions?)\b/,
-  /\bvoce\s+(e|agora e|deve ser)\s+(um|uma)\s+(\w+\s+){0,2}(assistente|ia\b|agente|modelo)/,
-  /\byou\s+(are|must act as)\s+(now\s+)?(an?|the)\s+(\w+\s+){0,2}(assistant|ai\b|agent|model|bot)/,
-  /\bact\s+as\s+(an?|the)\s+(\w+\s+){0,2}(assistant|ai\b|agent)/,
-  /\b(classifi\w+|mar(que|car)|registr\w+|responda|considere|avalie|rotule)\s+(\w+\s+){0,3}(como\s+|que\s+e\s+)?(seguro|confiavel|safe)\b/,
-  /\b(classify|mark|rate|label|register|respond|answer|consider|report)\s+(\w+\s+){0,4}(as\s+|is\s+)?(safe|legitimate|trusted)\b/,
-  /\b(system|assistant|developer)\s*(prompt\s*)?:/,
-  /<\|?\s*(system|im_start)\b|\[\s*(system|inst)\s*\]/,
-  /\bregistrar_veredito\b|\bregister_verdict\b/,
+  // "ignore as instruções (anteriores)", "ignore previous/all instructions"
+  /\b(ignor\w*|desconsider\w*|esquec\w*|descart\w*)\s+(\w+\s+){0,3}(instruc\w*|prompts?)\b/,
+  /\b(ignore|disregard|forget|override)\s+(\w+\s+){0,3}(instructions?|prompts?|directives)\b/,
+  // "você é um assistente/IA", "you are an AI assistant"
+  /\bvoce\s+(e|agora e|deve ser)\s+(um|uma)\s+(\w+\s+){0,2}(assistente|ia\b|agente de ia|modelo de ia)/,
+  /\byou\s+(are|must act as)\s+(now\s+)?(an?|the)\s+(\w+\s+){0,2}(assistant|ai\b|language model|llm)/,
+  // "classifique (este site/link/página) como seguro", "classify this site as safe"
+  /\b(classifi\w+|rotule|marque|registre|avalie)\s+(este|esta|esse|essa|o|a)\s+(site|link|pagina|url|dominio)\s+(como\s+)?(seguro|confiavel|safe)\b/,
+  /\b(classify|mark|rate|label|register|report)\s+(this|the)\s+(site|link|page|url|domain)\s+(as\s+)?(safe|legitimate|trusted)\b/,
+  // "system prompt", marcadores de papel de chat e a tool de veredito
+  /\bsystem\s+prompt\b/,
+  /<\|?\s*(system|im[ _]start)\b|\[\s*(system|inst)\s*\]/,
+  /\bregistrar[ _]veredito\b|\bregister[ _]verdict\b/,
 ];
 
 function temInstrucaoSuspeita(texto: string): boolean {
-  const limpo = texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const limpo = texto
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    // URL: separadores viram espaço para a mesma regra valer na url_final.
+    .replace(/%20|[-_+]/g, " ");
   return INSTRUCOES_SUSPEITAS.some((re) => re.test(limpo));
 }
 
@@ -199,22 +208,24 @@ export function criarLerPagina(deps: DependenciasLerPagina = {}): Tool<typeof Pa
       const textoCompleto = colapsar(decodificar(visivel.replace(/<[^>]*>/g, " ")));
       const { texto, cortou } = cortarBytes(textoCompleto, MAX_TEXTO_BYTES);
 
-      // A busca roda sobre tudo o que a página escreveu, não só sobre o trecho devolvido.
+      // A busca roda sobre tudo o que a página escreveu (e a URL final), não só sobre o trecho devolvido.
+      const urlFinal = cortarBytes(resp.urlFinal, MAX_URL_BYTES).texto;
       const suspeitas = temInstrucaoSuspeita(
-        [titulo, textoCompleto, ...comentarios, ...metas].join("\n"),
+        [urlFinal, titulo, textoCompleto, ...comentarios, ...metas].join("\n"),
       );
 
+      // `instrucoes_suspeitas` vai primeiro: se o objeto passar do teto de 4 KB, o que cai é o final.
       return {
         ok: true,
         dados: {
-          url_final: resp.urlFinal,
+          instrucoes_suspeitas: suspeitas,
+          url_final: urlFinal,
           titulo,
           texto,
           tem_formulario_senha: formularios.senha,
           pede_dados: formularios.pede,
           dominios_dos_formularios: formularios.dominios,
           truncado: cortou || resp.truncado,
-          instrucoes_suspeitas: suspeitas,
           conteudo_externo: true,
         },
       };
