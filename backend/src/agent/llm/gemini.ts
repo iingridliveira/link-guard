@@ -25,6 +25,13 @@ export interface RespostaGemini {
   };
 }
 
+type NivelRaciocinio = "minimal" | "low" | "medium" | "high";
+/** Nível de raciocínio do Gemini (env `LLM_THINKING`); `low` por padrão para caber nos 20 s da API-06. */
+function nivelDeRaciocinio(): NivelRaciocinio {
+  const v = process.env.LLM_THINKING;
+  return v === "minimal" || v === "medium" || v === "high" ? v : "low";
+}
+
 /** Parte do SDK que o adaptador usa; injetável nos testes. */
 export interface ClienteGemini {
   models: {
@@ -41,6 +48,7 @@ export interface ClienteGemini {
           }[];
         }[];
         abortSignal?: AbortSignal;
+        thinkingConfig?: { thinkingLevel?: "minimal" | "low" | "medium" | "high" };
       };
     }): Promise<RespostaGemini>;
   };
@@ -81,6 +89,8 @@ export class AdaptadorGemini implements AdaptadorLLM {
           },
         ],
         ...(pedido.signal ? { abortSignal: pedido.signal } : {}),
+        // Raciocínio curto: com o padrão, cada chamada levava 15–30 s e a análise passava dos 20 s da API-06.
+        thinkingConfig: { thinkingLevel: nivelDeRaciocinio() },
       },
     });
 
