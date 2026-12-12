@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "build": "npm run build --workspaces --if-present",
+    "db:migrate": "npm run db:migrate -w backend",
     "check:sem-segredos-no-front": "node scripts/check-sem-segredos-no-front.mjs",
     "verify": "npm run lint && npm run typecheck && npm test && npm run check:sem-segredos-no-front",
     "prepare": "husky"
