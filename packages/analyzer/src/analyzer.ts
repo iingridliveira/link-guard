@@ -4,7 +4,7 @@
  * in plain Node and reusable from the content script, background worker, and popup.
  */
 
-import { getDomainWithoutSuffix, getSubdomain } from "tldts";
+import { getDomainWithoutSuffix, getPublicSuffix, getSubdomain } from "tldts";
 import catalogo from "../../../data/brands.json" with { type: "json" };
 
 export type Verdict = "safe" | "suspicious" | "dangerous";
@@ -14,6 +14,8 @@ export interface LinkAnalysisResult {
   verdict: Verdict;
   score: number;
   reasons: string[];
+  /** Nome da marca do catálogo que o link parece imitar, quando houver. */
+  brand?: string;
 }
 
 const URL_SHORTENERS = new Set([
@@ -115,6 +117,84 @@ function isIpAddress(hostname: string): boolean {
   const ipv6 = /^\[?[0-9a-fA-F:]+\]?$/;
   return ipv4.test(hostname) || (hostname.includes(":") && ipv6.test(hostname));
 }
+
+// Letras de outros alfabetos que parecem latinas (cirílico e grego). Acentos saem antes, via NFD.
+const CONFUSABLES: Record<string, string> = {
+  а: "a",
+  е: "e",
+  о: "o",
+  р: "p",
+  с: "c",
+  у: "y",
+  х: "x",
+  і: "i",
+  ј: "j",
+  ѕ: "s",
+  һ: "h",
+  ԁ: "d",
+  ӏ: "l",
+  ԛ: "q",
+  ԝ: "w",
+  к: "k",
+  м: "m",
+  т: "t",
+  α: "a",
+  ε: "e",
+  ι: "i",
+  κ: "k",
+  ν: "v",
+  ο: "o",
+  ρ: "p",
+  τ: "t",
+  υ: "u",
+  χ: "x",
+  ω: "w",
+  ı: "i",
+};
+
+/** Como o domínio "parece" em letras latinas simples: tira acentos e troca letras parecidas (іtaú → itau). */
+function toSkeleton(text: string): string {
+  return [...text.normalize("NFD").replace(/\p{M}/gu, "")].map((c) => CONFUSABLES[c] ?? c).join("");
+}
+
+/** Só letras latinas (com ou sem acento), dígitos, ponto e hífen: IDN como açaí.com.br. */
+function isLatinOnly(text: string): boolean {
+  return /^[a-z0-9.\-\u00C0-\u024F]+$/.test(text);
+}
+
+// Palavras-isca de golpes no Brasil, sem acento (o domínio é comparado já sem acento, hífen e ponto).
+const LURE_WORDS = [
+  "seguro",
+  "seguranca",
+  "pix",
+  "atualizacao",
+  "atualizar",
+  "atualiza",
+  "regularizar",
+  "regularizacao",
+  "regulariza",
+  "desbloqueio",
+  "desbloquear",
+  "bloqueio",
+  "cadastro",
+  "cadastral",
+  "recadastramento",
+  "resgate",
+  "premio",
+  "token",
+  "validar",
+  "validacao",
+  "devolucao",
+  "restituicao",
+  "taxa",
+  "pendencia",
+  "debito",
+  "fatura",
+  "boleto",
+  "rastreio",
+  "entrega",
+  "encomenda",
+];
 
 function hasMixedScripts(text: string): boolean {
   const hasLatin = /[a-zA-Z]/.test(text);
@@ -272,14 +352,23 @@ export function analyzeLink(rawUrl: string, linkText?: string): LinkAnalysisResu
     addReason(reasons, score, 30, "Usa um endereço IP em vez de um domínio");
   }
 
-  if (hostname.includes("xn--")) {
-    const decodedHostname = decodeHostnameLabels(hostname);
+  const decodedHostname = hostname.includes("xn--") ? decodeHostnameLabels(hostname) : hostname;
+  const isIdn = decodedHostname !== hostname;
+  if (isIdn) {
     if (hasMixedScripts(decodedHostname)) {
       addReason(
         reasons,
         score,
         35,
         "Domínio em punycode contém mistura de alfabetos (ex.: latino e cirílico), sugerindo ataque de homoglifos",
+      );
+    } else if (isLatinOnly(decodedHostname)) {
+      // IDN legítimo (açaí.com.br) não pesa sozinho; se imitar uma marca, a regra de homógrafo pega.
+      addReason(
+        reasons,
+        score,
+        5,
+        "Domínio com acentos (IDN): confira se é mesmo o endereço que você esperava",
       );
     } else {
       addReason(reasons, score, 20, "Domínio em punycode (pode ocultar caracteres não-latinos)");
@@ -316,37 +405,83 @@ export function analyzeLink(rawUrl: string, linkText?: string): LinkAnalysisResu
     addReason(reasons, score, 10, `Usa porta não padrão (${parsed.port})`);
   }
 
-  const registrableBase = getRegistrableBase(hostname);
-
   const isOfficial = isOfficialHostname(hostname);
+  let brand: Marca | undefined;
 
-  if (!isOfficial) {
-    brandLoop: for (const marca of MARCAS) {
-      for (const termo of marca.termos) {
-        const distance = levenshtein(registrableBase, termo);
-        if (
-          distance > 0 &&
-          distance <= maxTypoDistance(termo) &&
-          registrableBase.length >= termo.length - 2
-        ) {
-          addReason(
-            reasons,
-            score,
-            30,
-            `Domínio muito parecido com "${marca.dominios[0]}" (possível typosquatting)`,
-          );
-          break brandLoop;
-        }
+  if (!isOfficial && !isIpAddress(hostname)) {
+    // Compara pelo "esqueleto" latino do domínio, para que іtau (cirílico) e itaú contem como itau.
+    const skeletonHostname = toSkeleton(decodedHostname);
+    const matchBase = getRegistrableBase(skeletonHostname);
+    const suffix = getPublicSuffix(skeletonHostname) ?? "";
+    const compactName = skeletonHostname
+      .slice(0, Math.max(0, skeletonHostname.length - suffix.length))
+      .replace(/[.-]/g, "");
+    const compactBase = matchBase.replace(/-/g, "");
 
-        if (registrableBase.includes(termo)) {
-          addReason(
-            reasons,
-            score,
-            25,
-            `Domínio contém a marca "${marca.nome}" sem ser o domínio oficial (possível personificação)`,
-          );
-          break brandLoop;
+    // AL-02: letras de outro alfabeto ou acentos imitando uma marca do catálogo.
+    if (isIdn) {
+      brand = MARCAS.find(
+        (marca) =>
+          marca.termos.includes(compactBase) ||
+          marca.dominios.some((d) => skeletonHostname === d || skeletonHostname.endsWith(`.${d}`)),
+      );
+      if (brand) {
+        addReason(
+          reasons,
+          score,
+          50,
+          `Domínio usa letras parecidas (de outro alfabeto ou com acento) para imitar "${brand.nome}" (${brand.dominios[0]}): ataque de homógrafo`,
+        );
+      }
+    }
+
+    if (!brand) {
+      brandLoop: for (const marca of MARCAS) {
+        for (const termo of marca.termos) {
+          const distance = levenshtein(matchBase, termo);
+          if (
+            distance > 0 &&
+            distance <= maxTypoDistance(termo) &&
+            matchBase.length >= termo.length - 2
+          ) {
+            brand = marca;
+            addReason(
+              reasons,
+              score,
+              30,
+              `Domínio muito parecido com "${marca.dominios[0]}" (possível typosquatting)`,
+            );
+            break brandLoop;
+          }
+
+          if (compactBase.includes(termo)) {
+            brand = marca;
+            addReason(
+              reasons,
+              score,
+              25,
+              `Domínio contém a marca "${marca.nome}" sem ser o domínio oficial (possível personificação)`,
+            );
+            break brandLoop;
+          }
         }
+      }
+    }
+
+    // AL-04: marca (inclusive palavras comuns como "caixa") junto de palavra-isca, em qualquer parte do domínio.
+    const lure = LURE_WORDS.find((isca) => compactName.includes(isca));
+    if (lure) {
+      const mentions = (marca: Marca) =>
+        [...marca.termos, ...marca.termos_com_isca].some((t) => compactName.includes(t));
+      const lureBrand = brand && mentions(brand) ? brand : MARCAS.find(mentions);
+      if (lureBrand) {
+        brand = brand ?? lureBrand;
+        addReason(
+          reasons,
+          score,
+          40,
+          `Combina a marca "${lureBrand.nome}" com a palavra-isca "${lure}" em domínio que não é da marca`,
+        );
       }
     }
   }
@@ -378,6 +513,7 @@ export function analyzeLink(rawUrl: string, linkText?: string): LinkAnalysisResu
     verdict: scoreToVerdict(score.value),
     score: score.value,
     reasons,
+    ...(brand ? { brand: brand.nome } : {}),
   };
 }
 

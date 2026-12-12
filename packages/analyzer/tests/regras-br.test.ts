@@ -61,6 +61,7 @@ describe("AL-03: domínio oficial do catálogo é safe", () => {
     "https://login.caixa.gov.br/",
     "https://www.amazon.com.br/",
     "https://www.google.com.br/",
+    "https://www.itaucard.com.br/",
   ])("AL-03: %s é safe e sem razões de marca", (url) => {
     const result = analyzeLink(url);
     expect(result.verdict).toBe("safe");
@@ -83,5 +84,81 @@ describe("sem falso positivo em domínios brasileiros legítimos", () => {
   it("sufixo de três partes (.am.gov.br) não conta como excesso de subdomínios", () => {
     const result = analyzeLink("https://www.amazonas.am.gov.br/");
     expect(result.reasons.some((r) => r.includes("subdomínios"))).toBe(false);
+  });
+});
+
+describe("AL-02: homógrafo de marca do catálogo é dangerous e nomeia a marca", () => {
+  it.each([
+    // і, а, о, р e у abaixo são letras cirílicas ou gregas que parecem latinas.
+    ["https://іtau.com.br/", "Itaú"], // і cirílico
+    ["https://nubаnk.com.br/login", "Nubank"], // а cirílico
+    ["https://gοogle.com/", "Google"], // ο grego
+    ["https://раypal.com/", "PayPal"], // р e а cirílicos
+    ["https://соrreios.com.br/rastreio", "Correios"], // с e о cirílicos
+    ["https://bradescо.com/", "Bradesco"], // о cirílico, em outro sufixo
+  ])("AL-02: %s imita %s", (url, marca) => {
+    const result = analyzeLink(url);
+    expect(result.verdict).toBe("dangerous");
+    expect(result.brand).toBe(marca);
+    expect(result.reasons.some((r) => r.includes(marca) && r.includes("homógrafo"))).toBe(true);
+  });
+
+  it("AL-02: acento que imita a marca (itaú.com) também é homógrafo", () => {
+    const result = analyzeLink("https://itaú.com/");
+    expect(result.verdict).toBe("dangerous");
+    expect(result.brand).toBe("Itaú");
+  });
+});
+
+describe("IDN legítimo", () => {
+  it.each([
+    "https://açaí.com.br/",
+    "https://www.pãodequeijo.com.br/cardapio",
+    "https://coração.com.br/",
+  ])("%s não vira dangerous nem suspicious só por ter acento", (url) => {
+    const result = analyzeLink(url);
+    expect(result.verdict).toBe("safe");
+    expect(result.brand).toBeUndefined();
+  });
+
+  it("domínio todo em outro alfabeto continua sinalizado como punycode", () => {
+    const result = analyzeLink("https://пример.рф/");
+    expect(result.reasons.some((r) => r.includes("punycode"))).toBe(true);
+  });
+});
+
+describe("AL-04: marca + palavra-isca em domínio que não é da marca", () => {
+  it.each([
+    ["https://itau-seguro-pix.com/", "Itaú"],
+    ["https://atualizacao-nubank.xyz/", "Nubank"],
+    ["https://gov-br-regularizar.online/cpf", "gov.br"],
+    ["https://correios-taxa-entrega.com/", "Correios"],
+    ["https://mercadolivre-desbloqueio.net/", "Mercado Livre"],
+  ])("AL-04: %s é dangerous (marca %s)", (url, marca) => {
+    const result = analyzeLink(url);
+    expect(result.verdict).toBe("dangerous");
+    expect(result.brand).toBe(marca);
+    expect(result.reasons.some((r) => r.includes("palavra-isca"))).toBe(true);
+  });
+
+  it.each([
+    ["https://caixa-regularizar.com.br/", "Caixa Econômica Federal"],
+    ["https://receita-restituicao.com/", "Receita Federal"],
+    ["https://itau.atualizacao-cadastral.site/", "Itaú"],
+  ])("AL-04: %s é ao menos suspicious (marca %s)", (url, marca) => {
+    const result = analyzeLink(url);
+    expect(["suspicious", "dangerous"]).toContain(result.verdict);
+    expect(result.brand).toBe(marca);
+  });
+
+  it.each([
+    "https://www.seguropix.com.br/", // isca sem marca
+    "https://www.caixadagua.com.br/", // palavra comum sem isca
+    "https://www.receitasdavovo.com.br/", // "receita" comum sem isca
+    "https://www.nubank.com.br/seguro-de-vida", // domínio oficial
+  ])("AL-04: %s não é acusado de marca + isca", (url) => {
+    const result = analyzeLink(url);
+    expect(result.reasons.some((r) => r.includes("palavra-isca"))).toBe(false);
+    expect(result.verdict).toBe("safe");
   });
 });

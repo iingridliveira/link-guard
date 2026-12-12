@@ -5,7 +5,7 @@
       "id": "itau",
       "nome": "Itaú",
       "categoria": "banco",
-      "dominios": ["itau.com.br"],
+      "dominios": ["itau.com.br", "itaucard.com.br"],
       "termos": ["itau"],
       "termos_com_isca": [],
       "fonte": "https://www.itau.com.br"
