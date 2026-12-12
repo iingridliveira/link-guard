@@ -32,6 +32,8 @@ const app = await buildApp({
       timeoutMs: config.agentTimeoutMs,
       retencaoTextoDias: config.retencaoTextoDias,
       limitador: criarLimitador({
+        // API-07 (10 por minuto por cliente) não está em teste aqui; o HI-02 cria 51 análises de um cliente.
+        limitePorClienteMin: 1000,
         limitePorIpMin: config.limitePorIpMin,
         tetoDiario: config.tetoDiario,
         contarDoDia: (desde) => repo.contarDesde(desde),
