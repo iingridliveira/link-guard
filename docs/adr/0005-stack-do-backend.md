@@ -36,6 +36,9 @@ Mais fácil: testar rotas e banco em milissegundos, sem serviços externos; tipo
 Mais difícil: diferenças raras entre PGlite e Postgres real (extensões, concorrência entre conexões) não aparecem nos testes;
 quem mexer em SQL específico deve conferir num Postgres real. Rever se o backend precisar de recursos que o PGlite não tenha
 ou se o tempo de teste deixar de ser vantagem.
+Dependências do agente (S3/S4): `@google/genai` (só em `llm/gemini.ts`, ADR-0002) e `tldts` (domínio registrável para o RDAP em
+`consultar_registro`; a mesma biblioteca que o analyzer já usa, para as duas partes concordarem sobre `.com.br`). A rede das tools usa só
+`node:http`/`node:https` com agent próprio, sem cliente HTTP externo.
 
 ## Como é garantida
 
