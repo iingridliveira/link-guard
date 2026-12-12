@@ -5,7 +5,7 @@ affects: [backend/**]
 enforced-by: backend/package.json (dependências), npm run verify, testes com PGlite em backend/tests/
 ---
 
-# ADR-0003 — Stack do backend: Fastify + zod, Drizzle + postgres, PGlite nos testes
+# ADR-0005 — Stack do backend: Fastify + zod, Drizzle + postgres, PGlite nos testes
 
 ## Contexto
 
