@@ -112,6 +112,11 @@ function getRegistrableBase(hostname: string): string {
   return getDomainWithoutSuffix(hostname) ?? hostname;
 }
 
+/** Minúsculas e sem o ponto final da forma absoluta do DNS (itau.com.br. → itau.com.br). */
+function normalizeHostname(hostname: string): string {
+  return hostname.toLowerCase().replace(/\.$/, "");
+}
+
 function isIpAddress(hostname: string): boolean {
   const ipv4 = /^(\d{1,3}\.){3}\d{1,3}$/;
   const ipv6 = /^\[?[0-9a-fA-F:]+\]?$/;
@@ -328,7 +333,7 @@ export function analyzeLink(rawUrl: string, linkText?: string): LinkAnalysisResu
     };
   }
 
-  const hostname = parsed.hostname.toLowerCase();
+  const hostname = normalizeHostname(parsed.hostname);
 
   if (parsed.username || parsed.password || rawUrl.includes("@")) {
     // Classic phishing trick: https://real-bank.com@evil.com/ shows a trusted
@@ -547,7 +552,7 @@ export function analyzeUrlForAgent(url: string): AnaliseUrlParaAgente {
   const resultado = analyzeLink(url);
   let host: string | null;
   try {
-    host = new URL(url).hostname.toLowerCase();
+    host = normalizeHostname(new URL(url).hostname);
   } catch {
     host = null;
   }

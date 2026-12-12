@@ -62,6 +62,9 @@ describe("AL-03: domínio oficial do catálogo é safe", () => {
     "https://www.amazon.com.br/",
     "https://www.google.com.br/",
     "https://www.itaucard.com.br/",
+    // Ponto final no host (forma absoluta do DNS) continua sendo o domínio oficial.
+    "https://itau.com.br./",
+    "https://www.gov.br./receitafederal",
   ])("AL-03: %s é safe e sem razões de marca", (url) => {
     const result = analyzeLink(url);
     expect(result.verdict).toBe("safe");
