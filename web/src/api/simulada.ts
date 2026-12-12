@@ -1,8 +1,24 @@
 // API simulada (specs/api.md, "API simulada"): ligada com VITE_API_SIMULADA=1 enquanto o S3 não está na main.
 // Usa as regras locais do analyzer para o veredito. Gatilhos no texto reproduzem os erros:
 // simular:429, simular:503-llm, simular:503-banco, simular:404.
+// Histórico (I4): fica na memória da aba. Cenários: "vazio" (começa sem análises) e "banco-fora"
+// (histórico responde 503 BANCO_INDISPONIVEL), escolhidos por VITE_API_SIMULADA=vazio|banco-fora.
 import { analyzeUrlForAgent, extractUrls } from "@link-guard/analyzer";
-import { ErroApi, type Analise, type ApiAnalises, type Classificacao } from "./tipos";
+import {
+  ErroApi,
+  type Analise,
+  type AnaliseDetalhe,
+  type ApiAnalises,
+  type Classificacao,
+  type ToolCall,
+} from "./tipos";
+
+export type CenarioSimulado = "padrao" | "vazio" | "banco-fora";
+
+const EXEMPLOS = [
+  "Seu Pix foi bloqueado! Regularize agora: https://itau-seguro-pix.com/cpf",
+  "Oi, segue o link da reunião: https://www.google.com/calendar",
+];
 
 // Mesmas mensagens de backend/src/erros.ts.
 const MENSAGENS = {
@@ -50,38 +66,120 @@ function esperar(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
-export function criarApiSimulada({ atrasoMs = 1500 }: { atrasoMs?: number } = {}): ApiAnalises {
+function montarAnalise(texto: string, urls: string[], criadaEm: Date, latenciaMs: number) {
+  const [url = ""] = urls;
+  const local = analyzeUrlForAgent(url);
+  const motivos = local.motivos.slice(0, 5);
+  const toolCalls: ToolCall[] = [
+    {
+      ordem: 1,
+      tool: "analisar_url",
+      argumentos: { url },
+      resultado_resumo: `Regras locais: ${local.classificacao}.`,
+      ok: true,
+      latencia_ms: 2,
+    },
+  ];
+  if (local.marca_imitada) {
+    toolCalls.push({
+      ordem: 2,
+      tool: "buscar_marca",
+      argumentos: { termo: local.marca_imitada },
+      resultado_resumo: `Marca encontrada no catálogo: ${local.marca_imitada}.`,
+      ok: true,
+      latencia_ms: 1,
+    });
+  }
+  toolCalls.push({
+    ordem: toolCalls.length + 1,
+    tool: "registrar_veredito",
+    argumentos: { classificacao: local.classificacao },
+    resultado_resumo: "Veredito registrado.",
+    ok: true,
+    latencia_ms: 0,
+  });
+  const analise: AnaliseDetalhe = {
+    id: crypto.randomUUID(),
+    criada_em: criadaEm.toISOString(),
+    texto,
+    url_analisada: url,
+    outras_urls: Math.max(0, urls.length - 1),
+    veredito: {
+      classificacao: local.classificacao,
+      confianca: CONFIANCA[local.classificacao],
+      marca_imitada: local.marca_imitada,
+      motivos: motivos.length > 0 ? motivos : ["Nenhum sinal de golpe nas regras locais."],
+      recomendacao: RECOMENDACOES[local.classificacao],
+      sinais_de_manipulacao: false,
+    },
+    tokens_entrada: 0,
+    tokens_saida: 0,
+    custo_usd: 0,
+    latencia_ms: latenciaMs,
+    tool_calls: toolCalls,
+  };
+  return analise;
+}
+
+export function criarApiSimulada({
+  atrasoMs = 1500,
+  cenario = "padrao",
+}: { atrasoMs?: number; cenario?: CenarioSimulado } = {}): ApiAnalises {
+  // Da mais recente para a mais antiga, como a API (HI-02).
+  const historico: AnaliseDetalhe[] =
+    cenario === "vazio"
+      ? []
+      : EXEMPLOS.map((texto, i) =>
+          montarAnalise(
+            texto,
+            extractUrls(texto),
+            new Date(Date.now() - (i + 1) * 3_600_000),
+            1800,
+          ),
+        );
+
+  const naoEncontrada = () => new ErroApi(404, "NAO_ENCONTRADA", MENSAGENS.NAO_ENCONTRADA);
+  function exigirBanco() {
+    if (cenario === "banco-fora") {
+      throw new ErroApi(503, "BANCO_INDISPONIVEL", MENSAGENS.BANCO_INDISPONIVEL);
+    }
+  }
+  function semToolCalls(detalhe: AnaliseDetalhe): Analise {
+    const analise: Analise & { tool_calls?: unknown } = { ...detalhe };
+    delete analise.tool_calls;
+    return analise;
+  }
+
   return {
     async criarAnalise(texto, signal) {
       await esperar(atrasoMs, signal);
       for (const [gatilho, erro] of GATILHOS) if (texto.includes(gatilho)) throw erro();
       if (texto.length > 5000) throw new ErroApi(400, "TEXTO_LONGO", MENSAGENS.TEXTO_LONGO);
       const urls = extractUrls(texto);
-      const [url] = urls;
-      if (url === undefined) throw new ErroApi(400, "SEM_LINK", MENSAGENS.SEM_LINK);
-
-      const local = analyzeUrlForAgent(url);
-      const motivos = local.motivos.slice(0, 5);
-      const analise: Analise = {
-        id: crypto.randomUUID(),
-        criada_em: new Date().toISOString(),
-        texto,
-        url_analisada: url,
-        outras_urls: urls.length - 1,
-        veredito: {
-          classificacao: local.classificacao,
-          confianca: CONFIANCA[local.classificacao],
-          marca_imitada: local.marca_imitada,
-          motivos: motivos.length > 0 ? motivos : ["Nenhum sinal de golpe nas regras locais."],
-          recomendacao: RECOMENDACOES[local.classificacao],
-          sinais_de_manipulacao: false,
-        },
-        tokens_entrada: 0,
-        tokens_saida: 0,
-        custo_usd: 0,
-        latencia_ms: atrasoMs,
-      };
+      if (urls.length === 0) throw new ErroApi(400, "SEM_LINK", MENSAGENS.SEM_LINK);
+      exigirBanco();
+      const analise = montarAnalise(texto, urls, new Date(), atrasoMs);
+      historico.unshift(analise);
+      return semToolCalls(analise);
+    },
+    async listarAnalises(signal) {
+      await esperar(atrasoMs / 3, signal);
+      exigirBanco();
+      return historico.slice(0, 50).map(semToolCalls);
+    },
+    async obterAnalise(id, signal) {
+      await esperar(atrasoMs / 3, signal);
+      exigirBanco();
+      const analise = historico.find((a) => a.id === id);
+      if (!analise) throw naoEncontrada();
       return analise;
+    },
+    async apagarAnalise(id, signal) {
+      await esperar(atrasoMs / 3, signal);
+      exigirBanco();
+      const i = historico.findIndex((a) => a.id === id);
+      if (i === -1) throw naoEncontrada();
+      historico.splice(i, 1);
     },
   };
 }

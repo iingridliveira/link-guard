@@ -34,7 +34,7 @@ function analise(veredito: Partial<Veredito> = {}, extra: Partial<Analise> = {})
 function apiControlada() {
   let resolver: (a: Analise) => void = () => {};
   const textos: string[] = [];
-  const api: ApiAnalises = {
+  const api: Pick<ApiAnalises, "criarAnalise"> = {
     criarAnalise: (texto) => {
       textos.push(texto);
       return new Promise<Analise>((r) => {

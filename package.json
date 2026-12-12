@@ -7,6 +7,7 @@
   "scripts": {
     "test": "vitest run --dir tests && npm test --workspaces --if-present",
     "test:watch": "vitest",
+    "e2e": "playwright test",
     "typecheck": "tsc --noEmit && npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -29,6 +30,7 @@
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.0",
     "@types/chrome": "^0.0.270",
     "@types/node": "^22.20.7",
     "esbuild": "^0.23.1",

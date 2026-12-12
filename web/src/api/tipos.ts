@@ -24,6 +24,18 @@ export interface Analise {
   latencia_ms: number;
 }
 
+export interface ToolCall {
+  ordem: number;
+  tool: string;
+  argumentos: unknown;
+  resultado_resumo: string; // até 2 KB
+  ok: boolean;
+  latencia_ms: number;
+}
+
+/** `GET /api/analises/:id` */
+export type AnaliseDetalhe = Analise & { tool_calls: ToolCall[] };
+
 export interface CorpoErro {
   erro: { codigo: string; mensagem: string };
 }
@@ -31,6 +43,12 @@ export interface CorpoErro {
 /** O que o site precisa da API nesta etapa. A implementação real e a simulada seguem a mesma interface. */
 export interface ApiAnalises {
   criarAnalise(texto: string, signal?: AbortSignal): Promise<Analise>;
+  /** HI-02: últimas 50 do cliente, da mais recente para a mais antiga (a ordem vem da API). */
+  listarAnalises(signal?: AbortSignal): Promise<Analise[]>;
+  /** HI-03 */
+  obterAnalise(id: string, signal?: AbortSignal): Promise<AnaliseDetalhe>;
+  /** HI-06 */
+  apagarAnalise(id: string, signal?: AbortSignal): Promise<void>;
 }
 
 /** Erro da API (corpo `Erro`) ou de rede (`SEM_CONEXAO`, status 0, só do cliente). */
