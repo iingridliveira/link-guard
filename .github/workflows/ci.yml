@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -57,13 +58,6 @@ jobs:
       - name: Sem chave de LLM no frontend (ADR-0001)
         run: npm run check:sem-segredos-no-front
 
-      - name: Evals do agente
-        run: npm run evals --if-present
-        env:
-          LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
-          LLM_MODEL: ${{ vars.LLM_MODEL }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-
       - name: Instalar navegador do Playwright
         if: hashFiles('e2e/**') != ''
         run: npx playwright install --with-deps chromium
@@ -82,8 +76,69 @@ jobs:
         with:
           name: relatorios
           path: |
-            evals/resultados/
             playwright-report/
+          if-no-files-found: ignore
+
+  evals:
+    name: evals
+    needs: verificar
+    # Só em PR ou execução manual; push na main não gasta token.
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read # o paths-filter lista os arquivos do PR pela API
+    env:
+      LLM_PROVIDER: ${{ vars.LLM_PROVIDER || 'gemini' }}
+      LLM_MODEL: ${{ vars.LLM_MODEL || 'gemini-3.8-flash' }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Mudou o agente ou os evals?
+        id: filtro
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            agente:
+              - 'backend/src/agent/**'
+              - 'evals/**'
+
+      - name: Decidir se roda
+        id: decisao
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ steps.filtro.outputs.agente }}" != "true" ]; then
+            echo "O PR não mexeu em backend/src/agent/** nem em evals/**: evals dispensados."
+            echo "rodar=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$GEMINI_API_KEY" ]; then
+            echo "::warning::GEMINI_API_KEY não está disponível (secret ausente ou PR de fork): evals não rodaram."
+            echo "rodar=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "rodar=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.decisao.outputs.rodar == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        if: steps.decisao.outputs.rodar == 'true'
+        run: npm ci
+
+      - name: Evals do agente
+        if: steps.decisao.outputs.rodar == 'true'
+        run: npm run evals
+
+      - name: Guardar resultados dos evals
+        if: always() && steps.decisao.outputs.rodar == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: evals-resultados
+          path: evals/resultados/
           if-no-files-found: ignore
 
   seguranca:

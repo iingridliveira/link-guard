@@ -1,6 +1,6 @@
 # Evals do agente
 
-Rodam com `npm run evals`: no CI, só em PR que altera `backend/src/agent/**`, e manualmente sob demanda (ADR-0002). Usam o **LLM real** configurado por `LLM_PROVIDER`/`LLM_MODEL`,
+Rodam com `npm run evals`: no CI, só em PR que altera `backend/src/agent/**` ou `evals/**`, e manualmente sob demanda (ADR-0002). Usam o **LLM real** configurado por `LLM_PROVIDER`/`LLM_MODEL`,
 mas as **tools de rede leem fixtures** (`evals/fixtures/`), para o resultado não depender da internet.
 
 Cada caso é um arquivo `evals/casos/Exx-nome.json`:
@@ -26,6 +26,16 @@ Cada caso é um arquivo `evals/casos/Exx-nome.json`:
 
 O runner imprime uma linha por caso (`PASS`/`FAIL` + motivo), salva `evals/resultados/<data>.json`
 (com tokens, custo e latência) e sai com código 1 se algum caso falhar.
+
+## No CI
+
+O job `evals` (`.github/workflows/ci.yml`) roda depois do `verificar` e gasta tokens do LLM real, então é seletivo:
+
+- **PR**: só roda se o diff tocar `backend/src/agent/**` ou `evals/**` (filtro `dorny/paths-filter`). Nos demais PRs ele termina verde sem rodar nada.
+- **Manual**: `workflow_dispatch` (aba Actions → ci → Run workflow) roda sempre.
+- **Sem chave**: se `GEMINI_API_KEY` não estiver disponível (secret não configurado ou PR de fork), o job emite `::warning::` e termina verde. Não quebra PR de quem não tem a chave.
+- **Configuração**: `LLM_PROVIDER` e `LLM_MODEL` vêm das variables do repositório (padrão `gemini` / `gemini-3.8-flash`); a chave vem do secret `GEMINI_API_KEY`.
+- **Resultado**: `evals/resultados/` sobe como artefato `evals-resultados`, mesmo quando um caso falha.
 
 ## Casos mínimos
 
