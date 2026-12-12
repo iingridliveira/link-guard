@@ -319,3 +319,100 @@ button:disabled {
   margin: 0;
   font-weight: 600;
 }
+
+/* Navegação (I4) */
+.navegacao {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2) var(--espaco-4);
+  margin-bottom: var(--espaco-6);
+  padding-bottom: var(--espaco-3);
+  border-bottom: 1px solid var(--cor-borda);
+}
+
+.navegacao a {
+  padding: var(--espaco-2) 0;
+  color: var(--cor-acao);
+  font-weight: 600;
+}
+
+.navegacao a[aria-current="page"] {
+  color: var(--cor-texto);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 6px;
+}
+
+.botao-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: var(--espaco-2) var(--espaco-6);
+  font-weight: 600;
+  color: #fff;
+  background: var(--cor-acao);
+  border-radius: var(--raio);
+  text-decoration: none;
+}
+
+.botao-link:hover {
+  background: var(--cor-acao-hover);
+}
+
+.aviso:empty {
+  display: none;
+}
+
+.aviso {
+  margin: 0 0 var(--espaco-4);
+  color: var(--cor-texto-suave);
+}
+
+.vazio {
+  padding: var(--espaco-6) var(--espaco-4);
+  text-align: center;
+  background: var(--cor-superficie);
+  border: 1px dashed var(--cor-borda);
+  border-radius: var(--raio);
+}
+
+.vazio p {
+  margin: 0 0 var(--espaco-4);
+}
+
+/* Histórico (HI-02) */
+.historico {
+  display: grid;
+  gap: var(--espaco-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.historico__item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--espaco-1) var(--espaco-3);
+  padding: var(--espaco-3) var(--espaco-4);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-left: 6px solid var(--cor-veredito, var(--cor-neutro));
+  border-radius: var(--raio);
+}
+
+.historico__link {
+  grid-column: 1 / -1;
+  font-weight: 600;
+  color: var(--cor-acao);
+  overflow-wrap: anywhere;
+}
+
+.historico__selo {
+  font-weight: 600;
+  color: var(--cor-veredito, var(--cor-neutro));
+}
+
+.historico__data {
+  font-size: 0.875rem;
+  color: var(--cor-texto-suave);
+  font-variant-numeric: tabular-nums;
+}
