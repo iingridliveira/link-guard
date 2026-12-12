@@ -1,0 +1,10 @@
+import type { Tool } from "../tipos.js";
+import { analisarUrl } from "./analisar_url.js";
+import { buscarMarca } from "./buscar_marca.js";
+import { registrarVeredito } from "./registrar_veredito.js";
+
+/** Tools para `OpcoesAgente.tools`: o loop acrescenta `registrar_veredito` sozinho (nome reservado). */
+export const toolsDoAgente: Tool[] = [analisarUrl as Tool, buscarMarca as Tool];
+
+/** Todas as tools locais, inclusive a final. */
+export const toolsLocais: Tool[] = [...toolsDoAgente, registrarVeredito as Tool];
