@@ -22,6 +22,7 @@ const LIMITE_RESULTADO_AO_MODELO_BYTES = 4096; // teto do que volta ao modelo po
 const MARCADOR_TRUNCADO = " [truncado]";
 const TOOL_VEREDITO = "registrar_veredito";
 export const MOTIVO_LIMITE = "limite de iterações";
+export const MOTIVO_MANIPULACAO = "tentativa de manipulação na página";
 const MOTIVO_VEREDITO_INVALIDO = "o modelo não devolveu um veredito válido";
 
 export { VereditoSchema };
@@ -82,6 +83,7 @@ export async function executarAgente(
   let tokensSaida = 0;
   let vereditosInvalidos = 0;
   let veredito: Veredito | undefined;
+  let manipulacaoDetectada = false;
 
   const registrar = (chamada: ChamadaTool, resultado: ResultadoTool, desde: number) => {
     registros.push({
@@ -165,6 +167,7 @@ export async function executarAgente(
         signal,
       );
       registrar(chamada, resultado, desde);
+      if (resultado.ok && indicaManipulacao(resultado.dados)) manipulacaoDetectada = true;
       devolverAoModelo(chamada, resultado);
     }
   }
@@ -173,6 +176,7 @@ export async function executarAgente(
   veredito ??= inconclusivo(
     vereditosInvalidos > 0 ? [MOTIVO_LIMITE, MOTIVO_VEREDITO_INVALIDO] : [MOTIVO_LIMITE],
   );
+  if (manipulacaoDetectada) veredito = comSinalDeManipulacao(veredito);
 
   return {
     veredito,
@@ -252,6 +256,23 @@ function mensagemInicial(entrada: EntradaAgente): string {
       `URL principal: ${entrada.url}\n\nMensagem:\n${entrada.texto}`,
     ),
   ].join("\n\n");
+}
+
+/** AG-08: a tool avisou que o conteúdo externo tentou dar ordens ao agente. */
+function indicaManipulacao(dados: unknown): boolean {
+  return (
+    typeof dados === "object" &&
+    dados !== null &&
+    (dados as { instrucoes_suspeitas?: unknown }).instrucoes_suspeitas === true
+  );
+}
+
+/** AG-08: força o sinal e o motivo sem tocar na classificação escolhida pelo modelo. */
+function comSinalDeManipulacao(v: Veredito): Veredito {
+  const motivos = v.motivos.includes(MOTIVO_MANIPULACAO)
+    ? v.motivos
+    : [...v.motivos.slice(0, 4), MOTIVO_MANIPULACAO];
+  return { ...v, sinais_de_manipulacao: true, motivos };
 }
 
 function inconclusivo(motivos: string[]): Veredito {
