@@ -26,7 +26,12 @@
   --cor-neutro-fundo: #eef0f3;
 
   --raio: 6px;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
   line-height: 1.5;
   color: var(--cor-texto);
   background: var(--cor-fundo);
