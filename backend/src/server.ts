@@ -4,6 +4,7 @@ import { carregarConfig } from "./config.js";
 import { criarBanco } from "./db/cliente.js";
 import { criarRepositorio } from "./db/repositorio.js";
 import { criarLimitador } from "./limites.js";
+import { agendarRetencao, aplicarRetencao } from "./retencao.js";
 import { registrarRotasAnalises } from "./rotas/analises.js";
 
 const config = carregarConfig();
@@ -30,6 +31,8 @@ const app = await buildApp({
     registrarRotasAnalises(a, {
       repo,
       analisador,
+      timeoutMs: config.agentTimeoutMs,
+      retencaoTextoDias: config.retencaoTextoDias,
       limitador: criarLimitador({
         limitePorIpMin: config.limitePorIpMin,
         tetoDiario: config.tetoDiario,
@@ -37,7 +40,13 @@ const app = await buildApp({
       }),
     }),
 });
+const retencao = config.retencaoAgendada
+  ? agendarRetencao(() => aplicarRetencao(db, { dias: config.retencaoTextoDias }), {
+      aoFalhar: (err) => app.log.error({ err }, "falha na limpeza de retenção"),
+    })
+  : undefined;
 app.addHook("onClose", async () => {
+  retencao?.parar();
   await encerrar();
 });
 

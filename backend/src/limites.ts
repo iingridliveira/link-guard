@@ -16,8 +16,11 @@ export interface OpcoesLimitador {
 }
 
 export interface Limitador {
-  /** Registra um pedido de análise; lança 429 LIMITE_EXCEDIDO com Retry-After se passar de algum limite. */
-  verificar(clienteId: string, ip: string): Promise<void>;
+  /**
+   * Registra um pedido de análise; lança 429 LIMITE_EXCEDIDO com Retry-After se passar de algum limite.
+   * Devolve `liberar`: chame quando o pedido terminar (com ou sem erro) para soltar a reserva do teto diário.
+   */
+  verificar(clienteId: string, ip: string): Promise<() => void>;
 }
 
 function limitar(segundos: number): never {
@@ -46,6 +49,15 @@ class JanelaPorChave {
     this.mapa.set(chave, lista);
   }
 
+  /** Desfaz um `registrar` (pedido recusado depois do registro). */
+  desfazer(chave: string, agora: number): void {
+    const lista = this.mapa.get(chave);
+    if (!lista) return;
+    const i = lista.lastIndexOf(agora);
+    if (i !== -1) lista.splice(i, 1);
+    if (lista.length === 0) this.mapa.delete(chave);
+  }
+
   /** Remove chaves sem pedidos na janela, para o mapa não crescer sem fim. */
   varrer(agora: number): void {
     for (const chave of this.mapa.keys()) this.podar(chave, agora);
@@ -68,6 +80,7 @@ export function criarLimitador(opcoes: OpcoesLimitador): Limitador {
   const porCliente = new JanelaPorChave(opcoes.limitePorClienteMin ?? LIMITE_POR_CLIENTE_MIN);
   const porIp = new JanelaPorChave(opcoes.limitePorIpMin);
   let ultimaVarredura = agoraFn();
+  let reservas = 0; // pedidos em andamento que ainda não aparecem no banco
 
   return {
     async verificar(clienteId, ip) {
@@ -86,14 +99,33 @@ export function criarLimitador(opcoes: OpcoesLimitador): Limitador {
       const esperaIp = porIp.espera(ip, agora);
       if (esperaIp > 0) limitar(esperaIp);
 
-      // Teto diário: análises gravadas desde 00:00 UTC, contadas no banco (sobrevive a reinício).
-      const dia = Math.floor(agora / DIA_MS);
-      if ((await opcoes.contarDoDia(new Date(dia * DIA_MS))) >= opcoes.tetoDiario) {
-        limitar(((dia + 1) * DIA_MS - agoraFn()) / 1000);
-      }
-
+      // Registra e reserva de forma síncrona, antes de qualquer await: pedidos simultâneos
+      // já enxergam este e não furam os limites enquanto o banco é consultado.
       porCliente.registrar(clienteId, agora);
       porIp.registrar(ip, agora);
+      reservas++;
+      let liberada = false;
+      const liberar = () => {
+        if (liberada) return;
+        liberada = true;
+        reservas--;
+      };
+
+      // Teto diário = análises gravadas desde 00:00 UTC (banco, sobrevive a reinício)
+      // + reservas dos pedidos em andamento (ainda não gravados), sem contar este.
+      const dia = Math.floor(agora / DIA_MS);
+      try {
+        const noBanco = await opcoes.contarDoDia(new Date(dia * DIA_MS));
+        if (noBanco + (reservas - 1) >= opcoes.tetoDiario) {
+          limitar(((dia + 1) * DIA_MS - agoraFn()) / 1000);
+        }
+      } catch (err) {
+        liberar();
+        porCliente.desfazer(clienteId, agora);
+        porIp.desfazer(ip, agora);
+        throw err;
+      }
+      return liberar;
     },
   };
 }

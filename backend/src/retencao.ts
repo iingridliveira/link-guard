@@ -23,6 +23,20 @@ export async function aplicarRetencao(db: Banco, opcoes: OpcoesRetencao): Promis
   return afetadas.length;
 }
 
+/** API-11: a limpeza roda uma vez ao iniciar e depois a cada `intervaloMs` (24 h); o timer não segura o processo. */
+export function agendarRetencao(
+  executar: () => Promise<unknown>,
+  opcoes: { intervaloMs?: number; aoFalhar?: (err: unknown) => void } = {},
+): { parar: () => void } {
+  const rodar = () => {
+    executar().catch((err: unknown) => opcoes.aoFalhar?.(err));
+  };
+  rodar();
+  const timer = setInterval(rodar, opcoes.intervaloMs ?? DIA_MS);
+  timer.unref();
+  return { parar: () => clearInterval(timer) };
+}
+
 // Script: `npm run retencao -w backend`.
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const url = process.env.DATABASE_URL;

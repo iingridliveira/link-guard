@@ -143,8 +143,79 @@ describe("limites de uso", () => {
     expect(consultas).toBe(1);
     await expect(limitador.verificar(cliente, "10.0.0.1")).rejects.toMatchObject({ status: 429 });
     expect(consultas).toBe(1);
-    await expect(limitador.verificar(randomUUID(), "10.0.0.1")).resolves.toBeUndefined();
+    await expect(limitador.verificar(randomUUID(), "10.0.0.1")).resolves.toBeTypeOf("function");
     expect(consultas).toBe(2);
+  });
+
+  it("API-07: 15 POSTs simultâneos do mesmo cliente → no máximo 10 criados e 10 chamadas ao LLM", async () => {
+    const { post, analisador } = await montar({ LIMITE_POR_IP_MIN: "1000" });
+    const cliente = randomUUID();
+    const respostas = await Promise.all(Array.from({ length: 15 }, () => post(cliente)));
+    const codigos = respostas.map((r) => r.statusCode);
+    expect(codigos.filter((c) => c === 201).length).toBeLessThanOrEqual(10);
+    expect(codigos.filter((c) => c === 429).length).toBeGreaterThanOrEqual(5);
+    expect(analisador.chamadas).toBeLessThanOrEqual(10);
+  });
+
+  it("API-10: pedidos simultâneos do mesmo IP não furam LIMITE_POR_IP_MIN", async () => {
+    const { post, analisador } = await montar({ LIMITE_POR_IP_MIN: "3" });
+    const respostas = await Promise.all(Array.from({ length: 8 }, () => post(randomUUID())));
+    expect(respostas.filter((r) => r.statusCode === 201).length).toBeLessThanOrEqual(3);
+    expect(analisador.chamadas).toBeLessThanOrEqual(3);
+  });
+
+  it("API-10: pedidos simultâneos não furam o teto diário (reservas em memória + banco)", async () => {
+    const limitador = criarLimitador({
+      limitePorIpMin: 100,
+      tetoDiario: 2,
+      contarDoDia: async () => {
+        await new Promise((r) => setTimeout(r, 5));
+        return 0;
+      },
+      agora: () => 1_000_000,
+    });
+    const resultados = await Promise.allSettled(
+      Array.from({ length: 5 }, () => limitador.verificar(randomUUID(), "10.0.0.1")),
+    );
+    expect(resultados.filter((r) => r.status === "fulfilled")).toHaveLength(2);
+  });
+
+  it("API-10: pedido recusado pelo teto desfaz o registro de cliente e IP; reserva liberada abre vaga", async () => {
+    let noBanco = 1;
+    const limitador = criarLimitador({
+      limitePorClienteMin: 1,
+      limitePorIpMin: 1,
+      tetoDiario: 1,
+      contarDoDia: async () => noBanco,
+      agora: () => 1_000_000,
+    });
+    const cliente = randomUUID();
+    await expect(limitador.verificar(cliente, "10.0.0.1")).rejects.toMatchObject({ status: 429 });
+    noBanco = 0; // dia virou ou análises apagadas: o registro anterior não pode ter ficado
+    const liberar = await limitador.verificar(cliente, "10.0.0.1");
+    liberar();
+    liberar(); // idempotente
+  });
+
+  it("API-10: teto diário com relógio injetado (00:00 UTC simulado)", async () => {
+    const DIA = 86_400_000;
+    const relogio = { agora: 10 * DIA + 23 * 3_600_000 }; // 23:00 UTC do dia 10
+    const desdes: number[] = [];
+    const limitador = criarLimitador({
+      limitePorIpMin: 100,
+      tetoDiario: 1,
+      contarDoDia: async (desde) => {
+        desdes.push(desde.getTime());
+        return relogio.agora < 11 * DIA ? 1 : 0;
+      },
+      agora: () => relogio.agora,
+    });
+    const erro = await limitador.verificar(randomUUID(), "10.0.0.1").catch((e: unknown) => e);
+    expect(erro).toMatchObject({ status: 429, cabecalhos: { "Retry-After": "3600" } });
+    expect(desdes[0]).toBe(10 * DIA);
+    relogio.agora = 11 * DIA + 1000;
+    await expect(limitador.verificar(randomUUID(), "10.0.0.1")).resolves.toBeTypeOf("function");
+    expect(desdes[1]).toBe(11 * DIA);
   });
 
   it("API-07: só o POST conta; GET não é limitado", async () => {

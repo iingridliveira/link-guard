@@ -210,6 +210,32 @@ describe("POST /api/analises", () => {
     expect(analisador.chamadas).toBe(0);
   });
 
+  it("API-02: texto com caractere NUL → 400 CORPO_INVALIDO sem chamar o analisador", async () => {
+    const analisador = espiao();
+    const app = await criar(analisador);
+    const res = await post(app, randomUUID(), { texto: "https://a.example/\u0000x" });
+    expect(res.statusCode).toBe(400);
+    expect(ErroSchema.parse(res.json()).erro.codigo).toBe("CORPO_INVALIDO");
+    expect(analisador.chamadas).toBe(0);
+  });
+
+  it("AG-15: campo de texto do veredito acima do limite → 503 LLM_INDISPONIVEL", async () => {
+    const app = await criar({
+      analisar: async () => {
+        const r = await new AnalisadorFalso().analisar({
+          texto: TEXTO,
+          url: "https://banco-falso.example/login",
+          outrasUrls: 0,
+          signal: new AbortController().signal,
+        });
+        r.veredito.recomendacao = "x".repeat(100_000);
+        return r;
+      },
+    });
+    const res = await post(app, randomUUID(), { texto: TEXTO });
+    expect(res.statusCode).toBe(503);
+  });
+
   it("API-02: JSON malformado → 400 CORPO_INVALIDO", async () => {
     const analisador = espiao();
     const app = await criar(analisador);

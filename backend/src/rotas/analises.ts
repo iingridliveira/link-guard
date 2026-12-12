@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import type { Analisador, ResultadoAnalise } from "../agent/porta.js";
 import type { Repositorio } from "../db/repositorio.js";
@@ -15,18 +15,30 @@ export interface DepsAnalises {
   timeoutMs?: number;
   /** API-07, API-10. Sem ele não há limite (só testes); o server.ts sempre passa. */
   limitador?: Limitador;
+  /** API-11: análises mais velhas que isso saem com `texto: null` mesmo antes da limpeza rodar. Padrão 30. */
+  retencaoTextoDias?: number;
+  /** Relógio injetável (ms desde a época). */
+  agora?: () => number;
 }
 
-const CorpoSchema = z.object({ texto: z.string().min(1) });
+const RETENCAO_PADRAO_DIAS = 30;
+
+// NUL (\u0000) o Postgres não aceita em text: recusa aqui, antes do analisador.
+const CorpoSchema = z.object({
+  texto: z
+    .string()
+    .min(1)
+    .refine((t) => !t.includes("\u0000")),
+});
 
 // specs/api.md, tipos `Veredito` e `ToolCall`: a saída do analisador é confiada só depois de validada.
 const ResultadoSchema = z.object({
   veredito: z.object({
     classificacao: z.enum(["dangerous", "suspicious", "safe", "inconclusive", "refused"]),
     confianca: z.number().min(0).max(1),
-    marca_imitada: z.string().nullable(),
-    motivos: z.array(z.string()).min(1).max(5),
-    recomendacao: z.string(),
+    marca_imitada: z.string().max(200).nullable(),
+    motivos: z.array(z.string().max(500)).min(1).max(5),
+    recomendacao: z.string().max(1000),
     sinais_de_manipulacao: z.boolean(),
   }),
   tokens_entrada: z.number().int().min(0),
@@ -36,7 +48,7 @@ const ResultadoSchema = z.object({
   tool_calls: z.array(
     z.object({
       ordem: z.number().int(),
-      tool: z.string(),
+      tool: z.string().max(100),
       argumentos: z.unknown(),
       resultado_resumo: z.string().refine((s) => Buffer.byteLength(s, "utf8") <= 2048),
       ok: z.boolean(),
@@ -73,6 +85,10 @@ async function comBanco<T>(fn: () => Promise<T>): Promise<T> {
 export function registrarRotasAnalises(app: FastifyInstance, deps: DepsAnalises): void {
   const { repo, analisador } = deps;
   const timeoutMs = deps.timeoutMs ?? TIMEOUT_ANALISE_MS;
+  const prazoMs = (deps.retencaoTextoDias ?? RETENCAO_PADRAO_DIAS) * 24 * 3600 * 1000;
+  const agoraFn = deps.agora ?? Date.now;
+  const comPrazo = <T extends { texto: string | null; criada_em: string }>(a: T): T =>
+    new Date(a.criada_em).getTime() < agoraFn() - prazoMs ? { ...a, texto: null } : a;
 
   app.post("/api/analises", async (req, reply) => {
     const clienteId = clienteIdDe(req);
@@ -85,8 +101,23 @@ export function registrarRotasAnalises(app: FastifyInstance, deps: DepsAnalises)
 
     // API-07, API-10: antes de chamar o LLM; só pedidos válidos gastam cota.
     const limitador = deps.limitador;
-    if (limitador) await comBanco(() => limitador.verificar(clienteId, req.ip));
+    const liberar = limitador
+      ? await comBanco(() => limitador.verificar(clienteId, req.ip))
+      : () => {};
+    try {
+      return await analisar(reply, clienteId, texto, url, outras.length);
+    } finally {
+      liberar(); // solta a reserva do teto diário, com ou sem erro
+    }
+  });
 
+  async function analisar(
+    reply: FastifyReply,
+    clienteId: string,
+    texto: string,
+    url: string,
+    outrasUrls: number,
+  ) {
     // AG-15, API-06: erro do analisador ou mais de 20 s → 503 e nada gravado.
     const controle = new AbortController();
     let timer: NodeJS.Timeout | undefined;
@@ -99,7 +130,7 @@ export function registrarRotasAnalises(app: FastifyInstance, deps: DepsAnalises)
     let resultado: ResultadoAnalise;
     try {
       const bruto = await Promise.race([
-        analisador.analisar({ texto, url, outrasUrls: outras.length, signal: controle.signal }),
+        analisador.analisar({ texto, url, outrasUrls, signal: controle.signal }),
         limite,
       ]);
       const valido = ResultadoSchema.safeParse(bruto);
@@ -116,18 +147,18 @@ export function registrarRotasAnalises(app: FastifyInstance, deps: DepsAnalises)
         ...resultado,
         texto,
         url_analisada: url,
-        outras_urls: outras.length,
+        outras_urls: outrasUrls,
       }),
     );
     // A resposta do POST é `Analise`, sem os tool calls.
     const semToolCalls: Partial<typeof analise> = { ...analise };
     delete semToolCalls.tool_calls;
     return reply.code(201).send(semToolCalls);
-  });
+  }
 
   app.get("/api/analises", async (req) => {
     const clienteId = clienteIdDe(req);
-    return { itens: await comBanco(() => repo.listar(clienteId)) };
+    return { itens: (await comBanco(() => repo.listar(clienteId))).map(comPrazo) };
   });
 
   app.get("/api/analises/:id", async (req) => {
@@ -136,7 +167,7 @@ export function registrarRotasAnalises(app: FastifyInstance, deps: DepsAnalises)
     if (!id.success) throw new ErroApi(404, "NAO_ENCONTRADA");
     const analise = await comBanco(() => repo.buscar(clienteId, id.data));
     if (!analise) throw new ErroApi(404, "NAO_ENCONTRADA"); // API-03
-    return analise;
+    return comPrazo(analise);
   });
 
   app.delete("/api/analises/:id", async (req, reply) => {
