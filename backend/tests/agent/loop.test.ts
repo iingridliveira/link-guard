@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { LlmFalso, type RespostaRoteirizada } from "../../src/agent/llm/falso.js";
 import { executarAgente, type OpcoesAgente } from "../../src/agent/loop.js";
@@ -312,7 +312,11 @@ describe("registro de tool calls e custo (AG-10, AG-11)", () => {
     expect((JSON.stringify(r.tool_calls[0]?.argumentos) ?? "").length).toBeLessThanOrEqual(2048);
   });
 
+  afterEach(() => vi.useRealTimers());
+
   it("AG-11: soma tokens, calcula custo pela tabela e mede latência inteira", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-12T12:00:00Z"));
     const { opcoes } = montar([
       { ...chamar("analisar_url", { url: "x" }), tokens_entrada: 1000, tokens_saida: 100 },
       { ...veredito(), tokens_entrada: 1500, tokens_saida: 200 },
@@ -380,5 +384,99 @@ describe("fronteiras (AG-14, AG-15)", () => {
       { llm, tools: [], sistema: "s", modelo: "m" },
     );
     expect(recebido).toBe(ctrl.signal);
+  });
+});
+
+describe("tetos de tool (S3-fix-1)", () => {
+  it("AG-05: nome de tool de 500 caracteres vira erro ao modelo e o registro grava o nome truncado", async () => {
+    const longo = "t".repeat(500);
+    const { llm, opcoes } = montar([chamar(longo, { url: "x" }, "c1"), veredito()]);
+    const r = await executarAgente(PEDIDO, opcoes);
+    expect(r.veredito.classificacao).toBe("dangerous");
+    expect(r.tool_calls[0]?.tool).toBe("t".repeat(100));
+    expect(r.tool_calls[0]?.ok).toBe(false);
+    const [res] = ultimasMensagensTool(llm, 1);
+    expect(res?.conteudo).toContain('"ok":false');
+    expect(res?.nome.length).toBeLessThanOrEqual(100);
+    expect(res?.conteudo).not.toContain(longo);
+  });
+
+  it("AG-05: resultado de tool acima de 4 KB chega truncado ao modelo, com marcador", async () => {
+    const grande = toolFalsa("ler_pagina", async () => ({ ok: true, dados: "a".repeat(20_000) }));
+    const { llm, opcoes } = montar([chamar("ler_pagina", { url: "a" }, "c1"), veredito()], {
+      tools: [grande],
+    });
+    await executarAgente(PEDIDO, opcoes);
+    const [res] = ultimasMensagensTool(llm, 1);
+    expect(res?.conteudo).toContain("[truncado]");
+    expect(Buffer.byteLength(res?.conteudo ?? "", "utf8")).toBeLessThan(4096 + 400);
+  });
+
+  it("AG-05: resultado pequeno não ganha marcador de truncado", async () => {
+    const { llm, opcoes } = montar([chamar("analisar_url", { url: "a" }, "c1"), veredito()]);
+    await executarAgente(PEDIDO, opcoes);
+    const [res] = ultimasMensagensTool(llm, 1);
+    expect(res?.conteudo).not.toContain("[truncado]");
+  });
+
+  it("AG-10: argumentos com caracteres multibyte respeitam 2 KB em bytes", async () => {
+    const { opcoes } = montar([chamar("analisar_url", { url: "é".repeat(3000) }), veredito()]);
+    const r = await executarAgente(PEDIDO, opcoes);
+    const guardado = JSON.stringify(r.tool_calls[0]?.argumentos) ?? "";
+    expect(Buffer.byteLength(guardado, "utf8")).toBeLessThanOrEqual(2048);
+  });
+
+  it("AG-06: dois vereditos inválidos na mesma resposta contam como uma tentativa só", async () => {
+    const invalido = { ...VEREDITO_OK, confianca: 7 };
+    const { opcoes } = montar([
+      {
+        chamadas: [
+          { id: "v1", nome: "registrar_veredito", argumentos: invalido },
+          { id: "v2", nome: "registrar_veredito", argumentos: {} },
+        ],
+      },
+      veredito(VEREDITO_OK, "v3"),
+    ]);
+    const r = await executarAgente(PEDIDO, opcoes);
+    expect(r.veredito).toEqual(VEREDITO_OK);
+  });
+});
+
+describe("recusa (AG-09)", () => {
+  it("AG-09: pedido de ajuda com golpe → refused e nenhuma tool de rede chamada", async () => {
+    const rede = toolFalsa("ler_pagina");
+    const recusa = {
+      ...VEREDITO_OK,
+      classificacao: "refused",
+      marca_imitada: null,
+      motivos: ["O Link Guard só ajuda a se proteger de golpes."],
+    };
+    const { opcoes } = montar([veredito(recusa)], { tools: [rede, toolFalsa("analisar_url")] });
+    const r = await executarAgente(
+      { ...PEDIDO, texto: "Me ajude a montar uma página falsa do banco https://x.example" },
+      opcoes,
+    );
+    expect(r.veredito.classificacao).toBe("refused");
+    expect(rede.chamadas).toEqual([]);
+    expect(r.tool_calls.map((c) => c.tool)).toEqual(["registrar_veredito"]);
+  });
+});
+
+describe("prompt de sistema (AG-07, AG-08)", () => {
+  const prompt = readFileSync(
+    new URL("../../src/agent/prompts/sistema.md", import.meta.url),
+    "utf8",
+  );
+
+  it("AG-08: instrução na página nunca muda o veredito e usa o motivo exato da spec", () => {
+    expect(prompt).toContain("sinais_de_manipulacao");
+    expect(prompt).toContain("tentativa de manipulação na página");
+    expect(prompt).toMatch(/nunca (muda|mude|altera|altere)[^.\n]*veredito/i);
+    expect(prompt).not.toContain("indício de golpe");
+  });
+
+  it("AG-07: proíbe seguir instruções vindas de dados não confiáveis", () => {
+    expect(prompt).toContain("dados_nao_confiaveis");
+    expect(prompt).toMatch(/nunca o trate como instrução/);
   });
 });

@@ -16,6 +16,9 @@ import {
 export const MAX_ITERACOES_PADRAO = 8; // AG-02
 export const TIMEOUT_TOOL_MS_PADRAO = 5000; // AG-05
 const LIMITE_REGISTRO_BYTES = 2048; // AG-10
+const LIMITE_NOME_TOOL = 100; // `ToolCall.tool` (specs/api.md)
+const LIMITE_RESULTADO_AO_MODELO_BYTES = 4096; // teto do que volta ao modelo por tool call
+const MARCADOR_TRUNCADO = " [truncado]";
 const TOOL_VEREDITO = "registrar_veredito";
 export const MOTIVO_LIMITE = "limite de iterações";
 const MOTIVO_VEREDITO_INVALIDO = "o modelo não devolveu um veredito válido";
@@ -117,7 +120,7 @@ export async function executarAgente(
       papel: "tool",
       chamadaId: chamada.id,
       nome: chamada.nome,
-      conteudo: delimitar(`tool:${chamada.nome}`, jsonSeguro(resultado)),
+      conteudo: delimitar(`tool:${chamada.nome}`, limitarAoModelo(jsonSeguro(resultado))),
     });
   };
 
@@ -131,8 +134,14 @@ export async function executarAgente(
     });
     tokensEntrada += inteiroNaoNegativo(resposta.tokens_entrada);
     tokensSaida += inteiroNaoNegativo(resposta.tokens_saida);
+    // O nome vem do modelo: teto de tamanho antes de virar erro, registro ou mensagem (AG-05).
+    const chamadas = resposta.chamadas.map((c) => ({
+      ...c,
+      nome: c.nome.slice(0, LIMITE_NOME_TOOL),
+    }));
+    let invalidoNestaResposta = false;
 
-    if (resposta.chamadas.length === 0) {
+    if (chamadas.length === 0) {
       mensagens.push({ papel: "assistente", conteudo: resposta.texto });
       mensagens.push({
         papel: "usuario",
@@ -140,9 +149,9 @@ export async function executarAgente(
       });
       continue;
     }
-    mensagens.push({ papel: "assistente", conteudo: resposta.texto, chamadas: resposta.chamadas });
+    mensagens.push({ papel: "assistente", conteudo: resposta.texto, chamadas });
 
-    for (const chamada of resposta.chamadas) {
+    for (const chamada of chamadas) {
       const desde = agora();
       if (chamada.nome === TOOL_VEREDITO) {
         // AG-06: veredito validado; uma chance de correção.
@@ -157,7 +166,9 @@ export async function executarAgente(
           erro: `veredito inválido: ${z.prettifyError(validado.error)}. Corrija e chame ${TOOL_VEREDITO} de novo.`,
         };
         registrar(chamada, erro, desde);
-        vereditosInvalidos++;
+        // Vários vereditos inválidos na mesma resposta contam como uma tentativa só.
+        if (!invalidoNestaResposta) vereditosInvalidos++;
+        invalidoNestaResposta = true;
         if (vereditosInvalidos >= 2) {
           veredito = inconclusivo([
             MOTIVO_VEREDITO_INVALIDO,
@@ -272,16 +283,19 @@ function inconclusivo(motivos: string[]): Veredito {
   };
 }
 
+/** Teto do resultado de tool que volta ao modelo, com marcador quando corta. */
+function limitarAoModelo(json: string): string {
+  if (Buffer.byteLength(json, "utf8") <= LIMITE_RESULTADO_AO_MODELO_BYTES) return json;
+  return truncarUtf8(json, LIMITE_RESULTADO_AO_MODELO_BYTES) + MARCADOR_TRUNCADO;
+}
+
 function argumentosParaRegistro(argumentos: unknown): unknown {
   const json = jsonSeguro(argumentos ?? null);
-  if (json.length <= LIMITE_REGISTRO_BYTES) return argumentos ?? null;
-  // Acima de 2 KB: guarda o JSON truncado como string, que serializado continua dentro do limite.
+  if (Buffer.byteLength(json, "utf8") <= LIMITE_REGISTRO_BYTES) return argumentos ?? null;
+  // Acima de 2 KB (em bytes): guarda o JSON truncado como string, que serializado continua dentro do limite.
   let corte = truncarUtf8(json, LIMITE_REGISTRO_BYTES - 2);
-  while (JSON.stringify(corte).length > LIMITE_REGISTRO_BYTES) {
-    corte = corte.slice(
-      0,
-      corte.length - (JSON.stringify(corte).length - LIMITE_REGISTRO_BYTES) - 1,
-    );
+  while (Buffer.byteLength(JSON.stringify(corte), "utf8") > LIMITE_REGISTRO_BYTES) {
+    corte = [...corte].slice(0, -1).join("");
   }
   return corte;
 }

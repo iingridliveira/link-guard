@@ -1,12 +1,35 @@
-/** US$ por 1 milhão de tokens. Modelo fora da tabela custa 0 (AG-11). */
-export const PRECOS_USD_POR_MILHAO: Record<string, { entrada: number; saida: number }> = {
-  "gemini-3.8-flash": { entrada: 0.75, saida: 3.75 },
+interface Preco {
+  /** US$ por 1 milhão de tokens. */
+  entrada: number;
+  saida: number;
+}
+
+interface Faixa extends Preco {
+  /** Início da faixa (inclusive). Sem `desde`, vale desde sempre. */
+  desde?: Date;
+}
+
+/**
+ * US$ por 1 milhão de tokens, por faixa de data (ADR-0002): o `gemini-3.8-flash` dobra em 01/01/2027
+ * (horário de Brasília). Faixas em ordem crescente de `desde`. Modelo fora da tabela custa 0 (AG-11).
+ */
+export const PRECOS_USD_POR_MILHAO: Record<string, Faixa[]> = {
+  "gemini-3.8-flash": [
+    { entrada: 0.75, saida: 3.75 },
+    { desde: new Date("2027-01-01T00:00:00-03:00"), entrada: 1.5, saida: 7.5 },
+  ],
 };
 
-export function custoUsd(modelo: string, tokensEntrada: number, tokensSaida: number): number {
-  const preco = Object.hasOwn(PRECOS_USD_POR_MILHAO, modelo)
+export function custoUsd(
+  modelo: string,
+  tokensEntrada: number,
+  tokensSaida: number,
+  agora: Date = new Date(),
+): number {
+  const faixas = Object.hasOwn(PRECOS_USD_POR_MILHAO, modelo)
     ? PRECOS_USD_POR_MILHAO[modelo]
     : undefined;
+  const preco = faixas?.filter((f) => !f.desde || agora >= f.desde).at(-1);
   if (!preco) return 0;
   return (tokensEntrada * preco.entrada + tokensSaida * preco.saida) / 1_000_000;
 }

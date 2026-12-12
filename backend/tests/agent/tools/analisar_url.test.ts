@@ -26,7 +26,7 @@ describe("analisar_url", () => {
     expect(r.ok).toBe(false);
   });
 
-  it("AG-07: marca como suspeito um domínio que imita banco", async () => {
+  it("AG-04: marca como suspeito um domínio que imita banco", async () => {
     const r = await analisarUrl.executar({ url: "https://itau-seguranca.xyz/login" });
     expect(r.ok).toBe(true);
     if (r.ok) {
@@ -36,7 +36,7 @@ describe("analisar_url", () => {
     }
   });
 
-  it("AG-07: domínio oficial não vira falso positivo", async () => {
+  it("AG-04: domínio oficial não vira falso positivo", async () => {
     const r = await analisarUrl.executar({ url: "https://www.itau.com.br/" });
     expect(r.ok).toBe(true);
     if (r.ok) expect((r.dados as Dados).classificacao).toBe("safe");

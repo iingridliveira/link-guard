@@ -43,8 +43,8 @@ function pedido(extra: Partial<PedidoLLM> = {}): PedidoLLM {
   };
 }
 
-describe("adaptador Gemini (AG-14, AG-15)", () => {
-  it("AG-14: converte tools em functionDeclarations e envia sistema e modelo", async () => {
+describe("adaptador Gemini (AG-01, AG-04, AG-11, AG-15)", () => {
+  it("AG-04: converte tools em functionDeclarations e envia sistema e modelo", async () => {
     const { cliente, chamadas } = clienteFalso([
       { candidates: [{ content: { parts: [{ text: "ok" }] } }] },
     ]);
@@ -65,7 +65,7 @@ describe("adaptador Gemini (AG-14, AG-15)", () => {
     expect(c?.contents).toEqual([{ role: "user", parts: [{ text: "olá" }] }]);
   });
 
-  it("AG-14: lê function calls, texto e tokens do usageMetadata", async () => {
+  it("AG-11: lê function calls, texto e tokens do usageMetadata", async () => {
     const { cliente } = clienteFalso([
       {
         candidates: [
@@ -91,13 +91,13 @@ describe("adaptador Gemini (AG-14, AG-15)", () => {
     expect(r.tokens_saida).toBe(40);
   });
 
-  it("AG-14: sem usageMetadata os tokens são 0", async () => {
+  it("AG-11: sem usageMetadata os tokens são 0", async () => {
     const { cliente } = clienteFalso([{}]);
     const r = await new AdaptadorGemini(cliente, "m").gerar(pedido());
     expect(r).toEqual({ texto: "", chamadas: [], tokens_entrada: 0, tokens_saida: 0 });
   });
 
-  it("AG-14: devolve a thoughtSignature e agrupa respostas de tools no turno seguinte", async () => {
+  it("AG-01: devolve a thoughtSignature e agrupa respostas de tools no turno seguinte", async () => {
     const { cliente, chamadas } = clienteFalso([
       {
         candidates: [

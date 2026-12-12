@@ -14,13 +14,35 @@ const tool: Tool = {
 };
 
 describe("custo (AG-11)", () => {
-  it("AG-11: calcula o custo em US$ por 1M de tokens", () => {
-    expect(custoUsd("gemini-3.8-flash", 1_000_000, 1_000_000)).toBeCloseTo(4.5, 10);
-    expect(custoUsd("gemini-3.8-flash", 2000, 500)).toBeCloseTo(0.0015 + 0.001875, 10);
+  const ate2026 = new Date("2026-12-31T23:59:59-03:00");
+  const desde2027 = new Date("2027-01-01T00:00:00-03:00");
+
+  it("AG-11: faixa até 31/12/2026: US$ 0,75 / 3,75 por 1M de tokens", () => {
+    expect(custoUsd("gemini-3.8-flash", 1_000_000, 1_000_000, ate2026)).toBeCloseTo(4.5, 10);
+    expect(custoUsd("gemini-3.8-flash", 2000, 500, ate2026)).toBeCloseTo(0.0015 + 0.001875, 10);
+  });
+
+  it("AG-11: faixa a partir de 01/01/2027: o dobro (1,50 / 7,50)", () => {
+    expect(custoUsd("gemini-3.8-flash", 1_000_000, 1_000_000, desde2027)).toBeCloseTo(9, 10);
+    expect(custoUsd("gemini-3.8-flash", 2000, 500, new Date("2030-06-01T12:00:00Z"))).toBeCloseTo(
+      0.003 + 0.00375,
+      10,
+    );
+  });
+
+  it("AG-11: a virada de faixa dobra o custo exatamente", () => {
+    const antes = custoUsd("gemini-3.8-flash", 1_000_000, 1_000_000, ate2026);
+    const depois = custoUsd("gemini-3.8-flash", 1_000_000, 1_000_000, desde2027);
+    expect(depois).toBeCloseTo(antes * 2, 10);
+  });
+
+  it("AG-11: sem data, usa o relógio atual", () => {
+    const custo = custoUsd("gemini-3.8-flash", 1_000_000, 0);
+    expect([0.75, 1.5]).toContain(Number(custo.toFixed(10)));
   });
 
   it("AG-11: modelo desconhecido tem custo 0 e não lança", () => {
-    expect(custoUsd("modelo-que-nao-existe", 1000, 1000)).toBe(0);
+    expect(custoUsd("modelo-que-nao-existe", 1000, 1000, ate2026)).toBe(0);
   });
 });
 
@@ -37,10 +59,10 @@ describe("definição de tool (AG-04)", () => {
   });
 });
 
-describe("LLM falso (AG-11, AG-14)", () => {
+describe("LLM falso (AG-01, AG-12)", () => {
   const base = { sistema: "s", tools: [definicaoDaTool(tool)] };
 
-  it("AG-11: segue o roteiro na ordem e informa tokens fixos", async () => {
+  it("AG-01: segue o roteiro na ordem e informa tokens fixos", async () => {
     const llm = new LlmFalso([
       {
         chamadas: [{ id: "1", nome: "buscar_marca", argumentos: { nome: "x" } }],
@@ -59,12 +81,12 @@ describe("LLM falso (AG-11, AG-14)", () => {
     expect(r2.tokens_saida).toBe(20);
   });
 
-  it("AG-11: roteiro esgotado falha com erro claro", async () => {
+  it("AG-01: roteiro esgotado falha com erro claro", async () => {
     const llm = new LlmFalso([]);
     await expect(llm.gerar({ ...base, mensagens: [] })).rejects.toThrow(/roteiro/);
   });
 
-  it("AG-14: sem roteiro, chama registrar_veredito com veredito determinístico", async () => {
+  it("AG-12: sem roteiro, chama registrar_veredito com veredito determinístico", async () => {
     const llm = new LlmFalso();
     const pedido = (url: string) => ({
       ...base,
