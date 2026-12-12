@@ -4,6 +4,8 @@
  * in plain Node and reusable from the content script, background worker, and popup.
  */
 
+import { getDomain, getDomainWithoutSuffix } from "tldts";
+
 export type Verdict = "safe" | "suspicious" | "dangerous";
 
 export interface LinkAnalysisResult {
@@ -92,10 +94,14 @@ function levenshtein(a: string, b: string): number {
   return dp[a.length][b.length];
 }
 
+// Lista pública de sufixos (tldts): itau.com.br → itau.com.br, e não com.br.
 function getRegistrableDomain(hostname: string): string {
-  const labels = hostname.split(".");
-  if (labels.length <= 2) return hostname;
-  return labels.slice(-2).join(".");
+  return getDomain(hostname, { allowPrivateDomains: false }) ?? hostname;
+}
+
+/** Nome registrável sem o sufixo público (itau.com.br → itau). */
+function getRegistrableBase(hostname: string): string {
+  return getDomainWithoutSuffix(hostname) ?? hostname;
 }
 
 function isIpAddress(hostname: string): boolean {
@@ -303,7 +309,7 @@ export function analyzeLink(rawUrl: string, linkText?: string): LinkAnalysisResu
   }
 
   const registrable = getRegistrableDomain(hostname);
-  const registrableBase = registrable.slice(0, registrable.lastIndexOf("."));
+  const registrableBase = getRegistrableBase(hostname);
 
   for (const brand of KNOWN_BRANDS) {
     if (registrable === brand) continue;
