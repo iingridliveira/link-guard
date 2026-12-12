@@ -8,6 +8,7 @@ import { criarAdaptadorAnthropic } from "../backend/src/agent/llm/anthropic.js";
 import { criarAdaptadorGemini } from "../backend/src/agent/llm/gemini.js";
 import { LlmFalso } from "../backend/src/agent/llm/falso.js";
 import { toolsDoAgente } from "../backend/src/agent/tools/index.js";
+import { extrairUrls } from "../backend/src/rotas/analises.js";
 import type { ToolCall, Veredito } from "../backend/src/db/repositorio.js";
 import type {
   AdaptadorLLM,
@@ -113,6 +114,9 @@ export interface OpcoesEvals {
   dirResultados: string;
   criarLlm: () => AdaptadorLLM;
   modelo: string;
+  /** Mesmos limites da API (AG-02 e API-06); padrão: os do config. */
+  maxIteracoes?: number;
+  timeoutMs?: number;
   filtro?: string;
   imprimir?: (linha: string) => void;
   agora?: () => Date;
@@ -204,10 +208,22 @@ async function rodarCaso(caso: Caso, op: OpcoesEvals, sistema: string): Promise<
   };
   try {
     const tools = criarToolsDeFixtures(caso, op.dirFixtures);
-    const url = /https?:\/\/[^\s]+/i.exec(caso.entrada)?.[0] ?? caso.entrada;
+    // Mesma extração de URL e mesmos limites da rota POST /api/analises (API-05, AG-02, API-06).
+    const urls = extrairUrls(caso.entrada);
+    const url = urls[0] ?? caso.entrada;
     const r = await executarAgente(
-      { texto: caso.entrada, url, signal: new AbortController().signal },
-      { llm: contado, tools, sistema, modelo: op.modelo },
+      {
+        texto: caso.entrada,
+        url,
+        signal: AbortSignal.timeout(op.timeoutMs ?? 20_000),
+      },
+      {
+        llm: contado,
+        tools,
+        sistema,
+        modelo: op.modelo,
+        ...(op.maxIteracoes ? { maxIteracoes: op.maxIteracoes } : {}),
+      },
     );
     const motivos = avaliarCaso(caso, {
       veredito: r.veredito,
@@ -274,7 +290,8 @@ export async function main(
     console.error("--caso exige um id (ex.: --caso E03).");
     return 2;
   }
-  const modelo = carregarConfig(env).llmModelo;
+  const config = carregarConfig(env);
+  const modelo = config.llmModelo;
   const criarLlm: () => AdaptadorLLM =
     env.LLM_PROVIDER === "falso"
       ? () => new LlmFalso()
@@ -293,6 +310,8 @@ export async function main(
       dirResultados: join(RAIZ, "resultados"),
       criarLlm,
       modelo,
+      maxIteracoes: config.agentMaxIteracoes,
+      timeoutMs: config.agentTimeoutMs,
       filtro,
     });
     return r.passaram === r.total ? 0 : 1;

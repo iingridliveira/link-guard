@@ -180,3 +180,17 @@ describe("runner de evals (S5a)", () => {
     expect(verificarAmbiente({ LLM_PROVIDER: "falso" })).toBeUndefined();
   });
 });
+
+describe("runner de evals: nunca acessa a internet", () => {
+  // Tools do agente que não fazem rede. Uma tool nova precisa entrar aqui OU em TOOLS_DE_REDE:
+  // assim uma tool de rede nova não passa despercebida e o eval nunca chama a internet.
+  const SEM_REDE = ["analisar_url", "buscar_marca"];
+
+  it("AG-13: toda tool do agente é local conhecida ou lê fixture no eval", async () => {
+    const { toolsDoAgente } = await import("../src/agent/tools/index.js");
+    const { TOOLS_DE_REDE } = await import("../../evals/runner.js");
+    for (const t of toolsDoAgente) {
+      expect(SEM_REDE.includes(t.name) || TOOLS_DE_REDE.includes(t.name), t.name).toBe(true);
+    }
+  });
+});

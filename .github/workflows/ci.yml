@@ -89,10 +89,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read # o paths-filter lista os arquivos do PR pela API
-    env:
-      LLM_PROVIDER: ${{ vars.LLM_PROVIDER || 'gemini' }}
-      LLM_MODEL: ${{ vars.LLM_MODEL || 'gemini-3.8-flash' }}
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    # Os secrets entram só nos passos que precisam (decisão e evals), não no job inteiro.
     steps:
       - uses: actions/checkout@v4
 
@@ -108,12 +105,18 @@ jobs:
 
       - name: Decidir se roda
         id: decisao
+        env:
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER || 'anthropic' }}
+          TEM_CHAVE_ANTHROPIC: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+          TEM_CHAVE_GEMINI: ${{ secrets.GEMINI_API_KEY != '' }}
         run: |
+          if [ "$LLM_PROVIDER" = "anthropic" ]; then TEM_CHAVE="$TEM_CHAVE_ANTHROPIC"; NOME=ANTHROPIC_API_KEY;
+          else TEM_CHAVE="$TEM_CHAVE_GEMINI"; NOME=GEMINI_API_KEY; fi
           if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ steps.filtro.outputs.agente }}" != "true" ]; then
             echo "O PR não mexeu em backend/src/agent/** nem em evals/**: evals dispensados."
             echo "rodar=false" >> "$GITHUB_OUTPUT"
-          elif [ -z "$GEMINI_API_KEY" ]; then
-            echo "::warning::GEMINI_API_KEY não está disponível (secret ausente ou PR de fork): evals não rodaram."
+          elif [ "$TEM_CHAVE" != "true" ]; then
+            echo "::warning::$NOME não está disponível (secret ausente ou PR de fork): evals não rodaram."
             echo "rodar=false" >> "$GITHUB_OUTPUT"
           else
             echo "rodar=true" >> "$GITHUB_OUTPUT"
@@ -132,6 +135,13 @@ jobs:
       - name: Evals do agente
         if: steps.decisao.outputs.rodar == 'true'
         run: npm run evals
+        env:
+          # LLM_MODEL vazio = padrão do provedor (anthropic → claude-haiku-5-5; gemini → gemini-3.8-flash).
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER || 'anthropic' }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_BASE_URL: ${{ secrets.ANTHROPIC_BASE_URL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
 
       - name: Guardar resultados dos evals
         if: always() && steps.decisao.outputs.rodar == 'true'

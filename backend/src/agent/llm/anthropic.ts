@@ -50,6 +50,8 @@ export interface OpcoesAnthropic {
 export function criarClienteAnthropic(apiKey: string, baseUrl?: string): ClienteAnthropic {
   return new Anthropic({
     apiKey,
+    // No máximo 1 nova tentativa: o SDK tenta 2 vezes por padrão, o que consome os 20 s da API-06.
+    maxRetries: 1,
     ...(baseUrl ? { baseURL: baseUrl } : {}),
   }) as unknown as ClienteAnthropic;
 }
