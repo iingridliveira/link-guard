@@ -18,11 +18,18 @@ const EnvSchema = z.object({
   // API-06: tempo máximo de uma análise antes de virar 503 LLM_INDISPONIVEL.
   AGENT_TIMEOUT_MS: z.coerce.number().int().min(1).default(20_000),
   // AG-12: modelo do provedor e AG-02: limite de iterações do loop do agente.
-  LLM_MODEL: z.string().min(1).default("gemini-3.8-flash"),
+  // Sem LLM_MODEL, o padrão depende do provedor (MODELO_PADRAO).
+  LLM_MODEL: z.string().min(1).optional(),
   AGENT_MAX_ITERATIONS: z.coerce.number().int().min(1).max(50).default(8),
   // Saltos de proxy confiáveis à frente do backend (0 = desligado: X-Forwarded-For é ignorado).
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
 });
+
+/** Modelo padrão por LLM_PROVIDER (ADR-0002); provedor desconhecido ou ausente usa o do Gemini. */
+const MODELO_PADRAO: Record<string, string> = {
+  gemini: "gemini-3.8-flash",
+  anthropic: "claude-haiku-5-5",
+};
 
 export interface Config {
   porta: number;
@@ -52,7 +59,12 @@ export function carregarConfig(env: Record<string, string | undefined> = process
     retencaoAgendada: e.RETENCAO_AGENDADA,
     agentTimeoutMs: e.AGENT_TIMEOUT_MS,
     trustProxy: e.TRUST_PROXY,
-    llmModelo: e.LLM_MODEL,
+    llmModelo:
+      e.LLM_MODEL ??
+      (env.LLM_PROVIDER && Object.hasOwn(MODELO_PADRAO, env.LLM_PROVIDER)
+        ? MODELO_PADRAO[env.LLM_PROVIDER]
+        : MODELO_PADRAO.gemini) ??
+      "gemini-3.8-flash",
     agentMaxIteracoes: e.AGENT_MAX_ITERATIONS,
   };
 }

@@ -20,12 +20,27 @@ export const PRECOS_USD_POR_MILHAO: Record<string, Faixa[]> = {
   ],
 };
 
+function precoDoEnv(valor: string | undefined): number | undefined {
+  if (valor === undefined || valor.trim() === "") return undefined;
+  const n = Number(valor);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+}
+
+/**
+ * Custo estimado em US$. `LLM_PRECO_ENTRADA_USD_1M` e `LLM_PRECO_SAIDA_USD_1M` (US$ por 1M de tokens), quando
+ * definidos, valem para qualquer modelo e têm precedência sobre a tabela.
+ */
 export function custoUsd(
   modelo: string,
   tokensEntrada: number,
   tokensSaida: number,
   agora: Date = new Date(),
 ): number {
+  const entradaEnv = precoDoEnv(process.env.LLM_PRECO_ENTRADA_USD_1M);
+  const saidaEnv = precoDoEnv(process.env.LLM_PRECO_SAIDA_USD_1M);
+  if (entradaEnv !== undefined && saidaEnv !== undefined) {
+    return (tokensEntrada * entradaEnv + tokensSaida * saidaEnv) / 1_000_000;
+  }
   const faixas = Object.hasOwn(PRECOS_USD_POR_MILHAO, modelo)
     ? PRECOS_USD_POR_MILHAO[modelo]
     : undefined;

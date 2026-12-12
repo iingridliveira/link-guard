@@ -64,6 +64,16 @@ workflow), como diz o AGENTS.md. O ajuste do `ci.yml` para esse filtro fica para
   (antes e depois de 01/01/2027), usada para o custo estimado no log.
 - PR que não mexe no agente não consome tokens do LLM no CI.
 
+## Segundo provedor: Anthropic (S5d)
+
+**Por quê:** o Gemini tem cota e latência que variam; um segundo adaptador (`llm/anthropic.ts`, API de Messages) permite trocar de
+provedor sem mexer no loop e usar um provedor compatível em outra URL.
+
+**Como escolher:** `LLM_PROVIDER=anthropic` exige `ANTHROPIC_API_KEY`; `ANTHROPIC_BASE_URL` (opcional) aponta para um provedor
+compatível. Sem `LLM_MODEL`, o padrão é `gemini-3.8-flash` (gemini) ou `claude-haiku-5-5` (anthropic); o modelo continua fixo, nunca
+alias. O preço do modelo fora da tabela vem de `LLM_PRECO_ENTRADA_USD_1M` e `LLM_PRECO_SAIDA_USD_1M` (valem para qualquer modelo);
+sem eles o custo é 0. Os evals aceitam os dois provedores. Só `llm/anthropic.ts` importa `@anthropic-ai/sdk` (AG-14).
+
 ## Como é garantida
 
 Teste `loop.test.ts` falha se `loop.ts` importar diretamente um SDK de provedor. Evals rodam no CI em PR que altera

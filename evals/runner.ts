@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { carregarConfig } from "../backend/src/config.js";
 import { executarAgente } from "../backend/src/agent/loop.js";
 import { lerPromptSistema } from "../backend/src/agent/analisador-agente.js";
+import { criarAdaptadorAnthropic } from "../backend/src/agent/llm/anthropic.js";
 import { criarAdaptadorGemini } from "../backend/src/agent/llm/gemini.js";
 import { LlmFalso } from "../backend/src/agent/llm/falso.js";
 import { toolsDoAgente } from "../backend/src/agent/tools/index.js";
@@ -245,8 +246,13 @@ function carimbo(d: Date): string {
 export function verificarAmbiente(env: Record<string, string | undefined>): string | undefined {
   const provedor = env.LLM_PROVIDER ?? "gemini";
   if (provedor === "falso") return undefined;
-  if (provedor !== "gemini")
-    return `LLM_PROVIDER=${provedor} não é suportado nos evals (use gemini ou falso).`;
+  if (provedor !== "gemini" && provedor !== "anthropic")
+    return `LLM_PROVIDER=${provedor} não é suportado nos evals (use gemini, anthropic ou falso).`;
+  if (provedor === "anthropic") {
+    return env.ANTHROPIC_API_KEY
+      ? undefined
+      : "Os evals usam o LLM real: defina ANTHROPIC_API_KEY (ou LLM_PROVIDER=falso para só exercitar o runner).";
+  }
   if (!env.GEMINI_API_KEY) {
     return "Os evals usam o LLM real: defina GEMINI_API_KEY (ou LLM_PROVIDER=falso para só exercitar o runner).";
   }
@@ -272,7 +278,14 @@ export async function main(
   const criarLlm: () => AdaptadorLLM =
     env.LLM_PROVIDER === "falso"
       ? () => new LlmFalso()
-      : () => criarAdaptadorGemini({ apiKey: env.GEMINI_API_KEY ?? "", modelo });
+      : env.LLM_PROVIDER === "anthropic"
+        ? () =>
+            criarAdaptadorAnthropic({
+              apiKey: env.ANTHROPIC_API_KEY ?? "",
+              modelo,
+              baseUrl: env.ANTHROPIC_BASE_URL || undefined,
+            })
+        : () => criarAdaptadorGemini({ apiKey: env.GEMINI_API_KEY ?? "", modelo });
   try {
     const r = await executarEvals({
       dirCasos: join(RAIZ, "casos"),

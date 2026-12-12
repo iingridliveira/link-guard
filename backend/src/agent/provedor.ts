@@ -1,5 +1,6 @@
 import { carregarConfig } from "../config.js";
 import { AnalisadorAgente } from "./analisador-agente.js";
+import { criarAdaptadorAnthropic } from "./llm/anthropic.js";
 import { criarAdaptadorGemini } from "./llm/gemini.js";
 import { LlmFalso } from "./llm/falso.js";
 import { AnalisadorIndisponivel, type Analisador } from "./porta.js";
@@ -27,6 +28,19 @@ export function escolherAnalisador(
     }
     return new AnalisadorAgente({
       criarLlm: () => criarAdaptadorGemini({ apiKey, modelo }),
+      modelo,
+      maxIteracoes,
+    });
+  }
+
+  if (env.LLM_PROVIDER === "anthropic") {
+    const apiKey = env.ANTHROPIC_API_KEY;
+    if (!apiKey) {
+      throw new Error("LLM_PROVIDER=anthropic exige ANTHROPIC_API_KEY.");
+    }
+    const baseUrl = env.ANTHROPIC_BASE_URL || undefined;
+    return new AnalisadorAgente({
+      criarLlm: () => criarAdaptadorAnthropic({ apiKey, modelo, baseUrl }),
       modelo,
       maxIteracoes,
     });
