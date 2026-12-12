@@ -6,9 +6,18 @@ import { ROTULOS } from "./rotulos";
  * AL-05: classificação, confiança, marca imitada, até 5 motivos e recomendação.
  * API-09: todo texto do agente entra como filho de texto do React (escapado), nunca como HTML.
  */
-export function Veredito({ analise }: { analise: Analise }) {
+export function Veredito({
+  analise,
+  focarAoMostrar = true,
+}: {
+  analise: Analise;
+  /** Na tela de análise o foco vai para o resultado (AL-05); no detalhe, fica no título da página. */
+  focarAoMostrar?: boolean;
+}) {
   const titulo = useRef<HTMLHeadingElement>(null);
-  useEffect(() => titulo.current?.focus(), [analise.id]);
+  useEffect(() => {
+    if (focarAoMostrar) titulo.current?.focus();
+  }, [analise.id, focarAoMostrar]);
 
   const { veredito } = analise;
   const rotulo = ROTULOS[veredito.classificacao];
