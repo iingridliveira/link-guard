@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { TelaAnalise } from "../src/componentes/TelaAnalise";
@@ -129,7 +129,8 @@ describe("AL-05: veredito", () => {
     await enviar();
     responder(analise());
     const titulo = await screen.findByRole("heading", { name: /resultado/i });
-    expect(titulo).toHaveFocus();
+    // o foco vem do useEffect, que pode rodar depois do findByRole (CI mais lento)
+    await waitFor(() => expect(titulo).toHaveFocus());
   });
 
   it.each([
