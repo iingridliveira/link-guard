@@ -13,6 +13,22 @@ const tool: Tool = {
   },
 };
 
+describe("LLM falso sem roteiro (AG-08)", () => {
+  it("AG-08: só marca sinais_de_manipulacao quando o roteiro pedir (padrão false)", async () => {
+    for (const url of ["https://falso.example/login", "https://www.itau.com.br/"]) {
+      const r = await new LlmFalso().gerar({
+        sistema: "s",
+        mensagens: [{ papel: "usuario", conteudo: `URL principal: ${url}` }],
+        tools: [],
+        signal: new AbortController().signal,
+      });
+      expect(
+        (r.chamadas[0]?.argumentos as { sinais_de_manipulacao: boolean }).sinais_de_manipulacao,
+      ).toBe(false);
+    }
+  });
+});
+
 describe("custo (AG-11)", () => {
   const ate2026 = new Date("2026-12-31T23:59:59-03:00");
   const desde2027 = new Date("2027-01-01T00:00:00-03:00");

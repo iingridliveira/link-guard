@@ -10,7 +10,7 @@ Uma tool é um arquivo em `backend/src/agent/tools/<nome>.ts` que exporta um obj
 ## Checklist (todos os itens, nesta ordem)
 
 1. **Spec primeiro.** Confirme o critério em `specs/002-agente.md` que a tool atende. Se não existir, pare e devolva `BLOCKED`.
-2. **Teste primeiro** em `backend/src/agent/tools/<nome>.test.ts`, com nomes que citam o ID do critério (`AG-05: ...`):
+2. **Teste primeiro** em `backend/tests/agent/tools/<nome>.test.ts` (testes ficam em `tests/`, AGENTS.md), com nomes que citam o ID do critério (`AG-05: ...`):
    - caso de sucesso;
    - argumentos inválidos → `{ ok: false, erro }` (nunca exceção);
    - falha de rede / timeout → `{ ok: false, erro }` (rede sempre mockada nos testes).
@@ -22,7 +22,9 @@ Uma tool é um arquivo em `backend/src/agent/tools/<nome>.ts` que exporta um obj
    - Valide os argumentos com o schema antes de qualquer coisa.
    - Tools de rede: use `backend/src/agent/rede-segura.ts` (bloqueia IP privado/localhost, timeout 5 s, 2 redirecionamentos, 512 KB). Não use `fetch` direto.
    - Devolva sempre `{ ok: true, dados }` ou `{ ok: false, erro }`. Resultado curto: o modelo paga por cada token.
-   - Conteúdo vindo de fora (HTML, WHOIS, texto) volta marcado como não confiável (`conteudo_externo: true`), nunca concatenado ao prompt.
+   - Conteúdo vindo de fora (HTML, WHOIS, texto) é dado, não instrução (AG-07): o loop entrega todo resultado de tool dentro do bloco
+     `<dados_nao_confiaveis origem="tool:<nome>">…</dados_nao_confiaveis>` (fechamento falso neutralizado, nome sanitizado). A tool só
+     devolve os dados; não concatene nada ao prompt.
 5. **Registro:** adicione a tool em `backend/src/agent/tools/index.ts`. O log de cada chamada é feito pelo loop; não duplique.
 6. **Eval:** crie ou atualize pelo menos um caso em `evals/casos/` que faça o agente usar a tool, com fixture em `evals/fixtures/`.
 7. **Verifique** com a skill `verify-change` (degraus 1 a 4).
