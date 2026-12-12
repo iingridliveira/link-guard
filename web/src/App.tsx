@@ -1,4 +1,10 @@
-export function App() {
+import type { ApiAnalises } from "./api/tipos";
+import { escolherApi } from "./api";
+import { TelaAnalise } from "./componentes/TelaAnalise";
+
+const apiPadrao = escolherApi();
+
+export function App({ api = apiPadrao }: { api?: ApiAnalises }) {
   return (
     <main className="pagina">
       <header className="cabecalho">
@@ -8,6 +14,7 @@ export function App() {
           explica o resultado.
         </p>
       </header>
+      <TelaAnalise api={api} />
     </main>
   );
 }
