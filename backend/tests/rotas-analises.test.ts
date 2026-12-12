@@ -179,6 +179,35 @@ describe("saída do analisador validada (S2-fix-4)", () => {
     });
     expect(lista.json().itens).toEqual([]);
   });
+  it("AG-07: NUL na saída do analisador (ex.: página externa) é removido e a análise é gravada", async () => {
+    const cliente = randomUUID();
+    const app = await criar({
+      analisar: async () => {
+        const r = await valido();
+        r.veredito.motivos = ["link\u0000 suspeito"];
+        r.tool_calls = [
+          {
+            ordem: 1,
+            tool: "t",
+            argumentos: { "u\u0000": "a\u0000b" },
+            resultado_resumo: "pág\u0000ina",
+            ok: true,
+            latencia_ms: 1,
+          },
+        ];
+        return r;
+      },
+    });
+    const res = await post(app, cliente, { texto: TEXTO });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().veredito.motivos).toEqual(["link suspeito"]);
+    const det = await app.inject({
+      method: "GET",
+      url: `/api/analises/${res.json().id}`,
+      headers: { "x-cliente-id": cliente },
+    });
+    expect(det.json().tool_calls[0].resultado_resumo).toBe("página");
+  });
 });
 
 describe("POST /api/analises", () => {

@@ -31,6 +31,19 @@ const CorpoSchema = z.object({
     .refine((t) => !t.includes("\u0000")),
 });
 
+// Postgres recusa NUL em `text` e `jsonb`; a saída do analisador pode trazer
+// conteúdo de páginas externas não confiáveis (AG-07), então o NUL é removido antes de validar e gravar.
+function semNul(v: unknown): unknown {
+  if (typeof v === "string") return v.replaceAll("\u0000", "");
+  if (Array.isArray(v)) return v.map(semNul);
+  if (v && typeof v === "object") {
+    return Object.fromEntries(
+      Object.entries(v).map(([k, x]) => [k.replaceAll("\u0000", ""), semNul(x)]),
+    );
+  }
+  return v;
+}
+
 // specs/api.md, tipos `Veredito` e `ToolCall`: a saída do analisador é confiada só depois de validada.
 const ResultadoSchema = z.object({
   veredito: z.object({
@@ -135,7 +148,7 @@ export function registrarRotasAnalises(app: FastifyInstance, deps: DepsAnalises)
         analisador.analisar({ texto, url, outrasUrls, signal: controle.signal }),
         limite,
       ]);
-      const valido = ResultadoSchema.safeParse(bruto);
+      const valido = ResultadoSchema.safeParse(semNul(bruto));
       if (!valido.success) throw new Error("saída do analisador fora do contrato");
       resultado = valido.data;
     } catch {

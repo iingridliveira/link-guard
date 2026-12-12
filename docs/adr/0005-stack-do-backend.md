@@ -1,5 +1,5 @@
 ---
-status: proposed # proposed | accepted | superseded by ADR-XXXX
+status: accepted # proposed | accepted | superseded by ADR-XXXX
 date: 2026-12-12
 affects: [backend/**]
 enforced-by: backend/package.json (dependências), npm run verify, testes com PGlite em backend/tests/
