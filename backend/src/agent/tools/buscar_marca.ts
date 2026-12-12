@@ -56,9 +56,11 @@ export const buscarMarca: Tool<typeof Parametros> = {
       const alvo = normalizar(termo);
       if (alvo.length === 0) return Promise.resolve({ ok: true, dados: { encontrada: false } });
       const achadas = carregarCatalogo().filter((m) => {
-        const chaves = [m.id, m.nome, ...m.termos, ...(m.termos_com_isca ?? []), ...m.dominios].map(
-          normalizar,
-        );
+        // Domínio: igualdade ou sufixo de rótulo (www.bb.com.br). Nunca substring (fakebb.com.br).
+        const dominios = m.dominios.map(normalizar);
+        if (dominios.some((d) => alvo === d || alvo.endsWith("." + d))) return true;
+        // Nome e termos: substring, para tolerar variações do que o modelo digita.
+        const chaves = [m.id, m.nome, ...m.termos, ...(m.termos_com_isca ?? [])].map(normalizar);
         return chaves.some(
           (c) => c === alvo || (alvo.length >= 3 && (c.includes(alvo) || alvo.includes(c))),
         );

@@ -9,7 +9,7 @@ describe("buscar_marca", () => {
     expect(buscarMarca.parametros.safeParse({ termo: "a".repeat(101) }).success).toBe(false);
   });
 
-  it("AG-07: acha marca por nome, sem acento nem caixa", async () => {
+  it("AG-04: acha marca por nome, sem acento nem caixa", async () => {
     const r = await buscarMarca.executar({ termo: "ITAU" });
     expect(r.ok).toBe(true);
     if (r.ok) {
@@ -24,9 +24,22 @@ describe("buscar_marca", () => {
     }
   });
 
-  it("AG-07: acha marca por domínio oficial", async () => {
-    const r = await buscarMarca.executar({ termo: "bb.com.br" });
-    expect(r.ok && (r.dados as { encontrada: boolean }).encontrada).toBe(true);
+  it("AG-04: acha marca por domínio oficial e por subdomínio dele", async () => {
+    for (const termo of ["bb.com.br", "www.bb.com.br"]) {
+      const r = await buscarMarca.executar({ termo });
+      expect(r.ok && (r.dados as { encontrada: boolean }).encontrada).toBe(true);
+    }
+  });
+
+  it("AG-04: domínio parecido não vira oficial", async () => {
+    for (const termo of ["fakebb.com.br", "meubb.com.br"]) {
+      const r = await buscarMarca.executar({ termo });
+      const nomes =
+        r.ok && (r.dados as { marcas?: { nome: string }[] }).marcas
+          ? (r.dados as { marcas: { nome: string }[] }).marcas.map((m) => m.nome)
+          : [];
+      expect(nomes).not.toContain("Banco do Brasil");
+    }
   });
 
   it("AG-05: sem resultado devolve encontrada:false", async () => {

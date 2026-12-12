@@ -40,7 +40,7 @@ function vereditoDeterministico(pedido: PedidoLLM): RespostaLLM {
         marca_imitada: null,
         motivos: ["O endereço tem sinais típicos de golpe."],
         recomendacao: "Não clique no link nem informe dados pessoais.",
-        sinais_de_manipulacao: true,
+        sinais_de_manipulacao: false,
       }
     : {
         classificacao: "safe",
