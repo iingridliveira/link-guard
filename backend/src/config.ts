@@ -18,8 +18,8 @@ const EnvSchema = z.object({
   // API-06: tempo máximo de uma análise antes de virar 503 LLM_INDISPONIVEL.
   AGENT_TIMEOUT_MS: z.coerce.number().int().min(1).default(20_000),
   // AG-12: modelo do provedor e AG-02: limite de iterações do loop do agente.
-  // Sem LLM_MODEL, o padrão depende do provedor (MODELO_PADRAO).
-  LLM_MODEL: z.string().min(1).optional(),
+  // Sem LLM_MODEL (ou vazio, como no .env.example), o padrão depende do provedor (MODELO_PADRAO).
+  LLM_MODEL: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional()),
   AGENT_MAX_ITERATIONS: z.coerce.number().int().min(1).max(50).default(8),
   // Saltos de proxy confiáveis à frente do backend (0 = desligado: X-Forwarded-For é ignorado).
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
