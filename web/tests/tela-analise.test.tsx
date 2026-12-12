@@ -47,7 +47,8 @@ function apiControlada() {
 
 async function enviar(texto = MENSAGEM) {
   const usuario = userEvent.setup();
-  await usuario.type(screen.getByLabelText(/mensagem recebida/i), texto);
+  await usuario.click(screen.getByLabelText(/mensagem recebida/i));
+  await usuario.paste(texto); // a pessoa cola a mensagem; digitar letra a letra deixava o teste lento
   await usuario.click(screen.getByRole("button", { name: /analisar/i }));
   return usuario;
 }
