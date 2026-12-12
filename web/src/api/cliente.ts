@@ -3,20 +3,42 @@ import {
   MENSAGEM_GENERICA,
   MENSAGEM_SEM_CONEXAO,
   type Analise,
+  type AnaliseDetalhe,
   type ApiAnalises,
   type Classificacao,
   type CorpoErro,
+  type ToolCall,
 } from "./tipos";
 
 const CHAVE_CLIENTE_ID = "link-guard:cliente-id";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+let clienteIdEmMemoria: string | null = null;
 
-/** HI-05: UUID gerado no navegador na primeira visita e guardado no localStorage. */
+function lerSalvo(): string | null {
+  try {
+    return localStorage.getItem(CHAVE_CLIENTE_ID);
+  } catch {
+    return null; // localStorage bloqueado (modo privado, política do navegador)
+  }
+}
+
+/**
+ * HI-05: UUID gerado no navegador na primeira visita e guardado no localStorage.
+ * Valor salvo que não é UUID é trocado (o backend responderia 400 CLIENTE_ID_INVALIDO para sempre).
+ * Com o localStorage bloqueado, o id vive só na memória da aba.
+ */
 export function obterClienteId(): string {
-  const salvo = localStorage.getItem(CHAVE_CLIENTE_ID);
-  if (salvo) return salvo;
-  const novo = crypto.randomUUID();
-  localStorage.setItem(CHAVE_CLIENTE_ID, novo);
-  return novo;
+  const salvo = lerSalvo();
+  if (salvo !== null && UUID.test(salvo)) return salvo;
+  const id =
+    salvo === null && clienteIdEmMemoria !== null ? clienteIdEmMemoria : crypto.randomUUID();
+  clienteIdEmMemoria = id;
+  try {
+    localStorage.setItem(CHAVE_CLIENTE_ID, id);
+  } catch {
+    // segue só com o id em memória
+  }
+  return id;
 }
 
 function ehCorpoErro(valor: unknown): valor is CorpoErro {
@@ -59,6 +81,31 @@ function ehAnalise(valor: unknown): valor is Analise {
   );
 }
 
+function ehToolCall(valor: unknown): valor is ToolCall {
+  return (
+    ehObjeto(valor) &&
+    typeof valor.ordem === "number" &&
+    typeof valor.tool === "string" &&
+    "argumentos" in valor &&
+    typeof valor.resultado_resumo === "string" &&
+    typeof valor.ok === "boolean" &&
+    typeof valor.latencia_ms === "number"
+  );
+}
+
+function ehAnaliseDetalhe(valor: unknown): valor is AnaliseDetalhe {
+  return (
+    ehAnalise(valor) &&
+    "tool_calls" in valor &&
+    Array.isArray(valor.tool_calls) &&
+    valor.tool_calls.every(ehToolCall)
+  );
+}
+
+function ehListaDeAnalises(valor: unknown): valor is { itens: Analise[] } {
+  return ehObjeto(valor) && Array.isArray(valor.itens) && valor.itens.every(ehAnalise);
+}
+
 function lerRetryAfter(valor: string | null): number | null {
   if (valor === null) return null;
   const segundos = Number(valor);
@@ -74,26 +121,57 @@ async function erroDaResposta(resposta: Response): Promise<ErroApi> {
   return new ErroApi(resposta.status, "ERRO_INTERNO", MENSAGEM_GENERICA, retryAfter);
 }
 
+const ERRO_DE_FORMATO = () => new ErroApi(500, "ERRO_INTERNO", MENSAGEM_GENERICA);
+
 export function criarApiHttp(baseUrl: string, fetchFn: typeof fetch = fetch): ApiAnalises {
   const base = baseUrl.replace(/\/+$/, "");
+
+  /** Faz a requisição com o X-Cliente-Id e traduz rede e 4xx/5xx em ErroApi (API-02, API-08). */
+  async function requisitar(
+    caminho: string,
+    init: { method: "GET" | "POST" | "DELETE"; body?: string },
+    signal?: AbortSignal,
+  ): Promise<Response> {
+    const headers: Record<string, string> = { "X-Cliente-Id": obterClienteId() };
+    if (init.body !== undefined) headers["Content-Type"] = "application/json";
+    let resposta: Response;
+    try {
+      resposta = await fetchFn(`${base}${caminho}`, { ...init, headers, signal });
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      throw new ErroApi(0, "SEM_CONEXAO", MENSAGEM_SEM_CONEXAO);
+    }
+    if (!resposta.ok) throw await erroDaResposta(resposta);
+    return resposta;
+  }
+
+  async function lerJson<T>(resposta: Response, guarda: (v: unknown) => v is T): Promise<T> {
+    const corpo: unknown = await resposta.json().catch(() => null);
+    if (!guarda(corpo)) throw ERRO_DE_FORMATO();
+    return corpo;
+  }
+
+  const caminhoDa = (id: string) => `/api/analises/${encodeURIComponent(id)}`;
+
   return {
     async criarAnalise(texto, signal) {
-      let resposta: Response;
-      try {
-        resposta = await fetchFn(`${base}/api/analises`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-Cliente-Id": obterClienteId() },
-          body: JSON.stringify({ texto }),
-          signal,
-        });
-      } catch (err) {
-        if (signal?.aborted) throw err;
-        throw new ErroApi(0, "SEM_CONEXAO", MENSAGEM_SEM_CONEXAO);
-      }
-      if (!resposta.ok) throw await erroDaResposta(resposta);
-      const corpo: unknown = await resposta.json().catch(() => null);
-      if (!ehAnalise(corpo)) throw new ErroApi(500, "ERRO_INTERNO", MENSAGEM_GENERICA);
-      return corpo;
+      const r = await requisitar(
+        "/api/analises",
+        { method: "POST", body: JSON.stringify({ texto }) },
+        signal,
+      );
+      return lerJson(r, ehAnalise);
+    },
+    async listarAnalises(signal) {
+      const r = await requisitar("/api/analises", { method: "GET" }, signal);
+      return (await lerJson(r, ehListaDeAnalises)).itens;
+    },
+    async obterAnalise(id, signal) {
+      const r = await requisitar(caminhoDa(id), { method: "GET" }, signal);
+      return lerJson(r, ehAnaliseDetalhe);
+    },
+    async apagarAnalise(id, signal) {
+      await requisitar(caminhoDa(id), { method: "DELETE" }, signal);
     },
   };
 }
