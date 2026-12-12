@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TelaAnalise } from "../src/componentes/TelaAnalise";
@@ -129,6 +129,42 @@ describe("AL-10: falha na análise", () => {
     await usuario.click(liberado);
     expect(await screen.findByRole("heading", { name: /resultado/i })).toBeInTheDocument();
     expect(chamadas).toHaveLength(2);
+  });
+
+  it("AL-10: move o foco para a mensagem de erro, para leitor de tela e teclado", async () => {
+    const { api } = apiEmSequencia([new ErroApi(400, "SEM_LINK", "Não encontrei nenhum link.")]);
+    render(<TelaAnalise api={api} />);
+    await enviar();
+
+    const alerta = await screen.findByRole("alert");
+    await waitFor(() => expect(alerta).toHaveFocus());
+  });
+
+  it('AL-10: se "Tentar de novo" falhar de novo, o foco volta para a mensagem, não para o <body>', async () => {
+    const { api } = apiEmSequencia([
+      new ErroApi(503, "LLM_INDISPONIVEL", "Fora do ar."),
+      new ErroApi(503, "LLM_INDISPONIVEL", "Ainda fora do ar."),
+    ]);
+    render(<TelaAnalise api={api} />);
+    const usuario = await enviar();
+
+    await usuario.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+
+    const alerta = await screen.findByText("Ainda fora do ar.");
+    await waitFor(() => expect(alerta.closest('[role="alert"]')).toHaveFocus());
+  });
+
+  it("API-08: a contagem do Retry-After fica fora do alerta, para não ser relida a cada segundo", async () => {
+    const { api } = apiEmSequencia([
+      new ErroApi(429, "LIMITE_EXCEDIDO", "Muitos pedidos em pouco tempo.", 30),
+    ]);
+    render(<TelaAnalise api={api} />);
+    await enviar();
+
+    const alerta = await screen.findByRole("alert");
+    expect(alerta).toHaveTextContent("Muitos pedidos em pouco tempo.");
+    expect(alerta).not.toHaveTextContent(/tentar de novo/i);
+    expect(screen.getByRole("button", { name: /tentar de novo em \d+ s/i })).toBeInTheDocument();
   });
 
   it("uma nova análise depois do erro limpa a mensagem de erro", async () => {
