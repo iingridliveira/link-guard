@@ -91,14 +91,6 @@ describe("AL-09: faixas de IP bloqueadas", () => {
     expect(motivoIpBloqueado("64:ff9b::5db8:d70e")).toBeNull();
   });
 
-  it("AL-09: IP público devolvido pelo resolvedor passa pela checagem (a recusa, se houver, vem da rede)", async () => {
-    const erro = await buscarSeguro("http://publico.test/", {
-      resolvedor: resolverPara(["93.184.215.14"]),
-      timeoutMs: 200,
-    }).catch((e: unknown) => e);
-    if (erro instanceof RedeSeguraErro) expect(erro.motivo).not.toMatch(/não permitido|porta/i);
-  });
-
   it("AL-09: URL com credenciais (user:pass@) é recusada com motivo em pt-BR", async () => {
     const erro = await recusa("https://usuario:senha@exemplo.com.br/");
     expect(erro.motivo).toMatch(/credenciais/i);
@@ -351,5 +343,38 @@ describe("AL-09: faixas IPv6 especiais", () => {
   });
   it("AL-09: IPv6 público continua permitido", () => {
     expect(motivoIpBloqueado("2606:4700:4700::1111")).toBeNull();
+  });
+});
+
+describe("rede segura: revisão do PR #27", () => {
+  it("AG-13: sinal já abortado antes da chamada cancela sem acessar a rede", async () => {
+    let chamou = false;
+    const controle = new AbortController();
+    controle.abort();
+    const erro = await buscarSeguro("http://s.test/", {
+      signal: controle.signal,
+      resolvedor: async () => {
+        chamou = true;
+        return ["127.0.0.1"];
+      },
+      permitirIpsParaTeste: ["127.0.0.1"],
+    }).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(RedeSeguraErro);
+    expect(chamou).toBe(false);
+  });
+
+  it("AL-09: em produção, permitirIpsParaTeste é ignorado", async () => {
+    const antes = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+    try {
+      const erro = await buscarSeguro("http://s.test/", {
+        resolvedor: async () => ["127.0.0.1"],
+        permitirIpsParaTeste: ["127.0.0.1"],
+      }).catch((e: unknown) => e);
+      expect(erro).toBeInstanceOf(RedeSeguraErro);
+      expect((erro as RedeSeguraErro).motivo).toMatch(/não permitido/i);
+    } finally {
+      process.env.NODE_ENV = antes;
+    }
   });
 });

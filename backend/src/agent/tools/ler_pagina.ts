@@ -85,31 +85,114 @@ interface Formularios {
   dominios: string[];
 }
 
-function analisarFormularios(html: string, base: URL): Formularios {
+/** Uma tag vista na varredura: nome em minúsculas e o trecho de atributos (cortado em 4 KB). */
+interface Tag {
+  nome: string;
+  attrs: string;
+  fechamento: boolean;
+}
+
+interface PaginaLida {
+  titulo: string;
+  textoVisivel: string;
+  comentarios: string[];
+  metas: string[];
+  tags: Tag[];
+}
+
+const BLOCOS_SEM_TEXTO = new Set(["script", "style", "noscript", "template", "title"]);
+const MAX_ATTRS = 4096;
+
+/**
+ * Varredura linear do HTML com `indexOf` (sem regex com `[^>]*`, que fica quadrática com muitos `<` sem `>`
+ * e travaria o event loop: o timeout da tool não interrompe código síncrono). Cada caractere é visitado
+ * um número constante de vezes; se não houver mais `>` adiante, o resto vira texto e a varredura termina.
+ */
+function lerHtml(html: string): PaginaLida {
+  const minusculo = html.toLowerCase();
+  const texto: string[] = [];
+  const comentarios: string[] = [];
+  const metas: string[] = [];
+  const tags: Tag[] = [];
+  let titulo = "";
+  let i = 0;
+  while (i < html.length) {
+    const lt = html.indexOf("<", i);
+    if (lt === -1) {
+      texto.push(html.slice(i));
+      break;
+    }
+    texto.push(html.slice(i, lt));
+    if (html.startsWith("<!--", lt)) {
+      const fim = html.indexOf("-->", lt + 4);
+      comentarios.push(html.slice(lt + 4, fim === -1 ? html.length : fim));
+      if (fim === -1) break;
+      i = fim + 3;
+      continue;
+    }
+    const gt = html.indexOf(">", lt + 1);
+    if (gt === -1) {
+      texto.push(html.slice(lt));
+      break;
+    }
+    const dentro = html.slice(lt + 1, gt);
+    const fechamento = dentro.startsWith("/");
+    let n = fechamento ? 1 : 0;
+    while (n < dentro.length && /[a-zA-Z0-9-]/.test(dentro[n]!)) n++;
+    const nome = dentro.slice(fechamento ? 1 : 0, n).toLowerCase();
+    if (!nome) {
+      // "<" solto ou "<!DOCTYPE"/"<?xml": trata como marcação sem conteúdo.
+      texto.push(" ");
+      i = gt + 1;
+      continue;
+    }
+    const attrs = dentro.slice(n, n + MAX_ATTRS);
+    tags.push({ nome, attrs, fechamento });
+    if (nome === "meta" && !fechamento) metas.push(atributo(attrs, "content") ?? "");
+    texto.push(" ");
+    i = gt + 1;
+    if (!fechamento && BLOCOS_SEM_TEXTO.has(nome)) {
+      const fim = minusculo.indexOf(`</${nome}`, i);
+      const conteudo = html.slice(i, fim === -1 ? html.length : fim);
+      if (nome === "title" && !titulo) titulo = conteudo;
+      if (fim === -1) break;
+      const gtFim = html.indexOf(">", fim);
+      i = gtFim === -1 ? html.length : gtFim + 1;
+    }
+  }
+  return { titulo, textoVisivel: texto.join(""), comentarios, metas, tags };
+}
+
+function analisarFormularios(tags: Tag[], base: URL): Formularios {
   const pede = new Set<string>();
   const dominios = new Set<string>();
   let senha = false;
-  for (const m of html.matchAll(/<form\b([^>]*)>([\s\S]*?)(?:<\/form\s*>|$)/gi)) {
-    const action = atributo(m[1] ?? "", "action");
-    try {
-      dominios.add(new URL(action?.trim() || base.href, base).hostname);
-    } catch {
-      /* action inválido: ignora */
-    }
-    for (const input of (m[2] ?? "").matchAll(/<input\b[^>]*>/gi)) {
-      const tag = input[0];
-      const tipo = (atributo(tag, "type") ?? "text").toLowerCase();
-      if (tipo === "hidden" || tipo === "submit" || tipo === "button") continue;
-      if (tipo === "password") {
-        senha = true;
-        pede.add("senha");
+  let dentroDeForm = false;
+  for (const tag of tags) {
+    if (tag.nome === "form") {
+      dentroDeForm = !tag.fechamento;
+      if (dentroDeForm) {
+        const action = atributo(tag.attrs, "action");
+        try {
+          dominios.add(new URL(action?.trim() || base.href, base).hostname);
+        } catch {
+          /* action inválido: ignora */
+        }
       }
-      const pista = ["name", "id", "placeholder", "autocomplete", "aria-label"]
-        .map((a) => atributo(tag, a) ?? "")
-        .join(" ")
-        .toLowerCase();
-      for (const [rotulo, re] of DADOS_PEDIDOS) if (re.test(pista)) pede.add(rotulo);
+      continue;
     }
+    if (!dentroDeForm || tag.fechamento || tag.nome !== "input") continue;
+    const tipo = (atributo(tag.attrs, "type") ?? "text").toLowerCase();
+    if (tipo === "hidden" || tipo === "submit" || tipo === "button") continue;
+    if (tipo === "password") {
+      senha = true;
+      pede.add("senha");
+    }
+    const pista = ["name", "id", "placeholder", "autocomplete", "aria-label"]
+      .map((a) => atributo(tag.attrs, a) ?? "")
+      .join(" ")
+      .toLowerCase();
+    for (const [rotulo, re] of DADOS_PEDIDOS) if (re.test(pista)) pede.add(rotulo);
   }
   return { senha, pede: [...pede], dominios: [...dominios].slice(0, MAX_DOMINIOS) };
 }
@@ -134,20 +217,14 @@ const INSTRUCOES_SUSPEITAS: RegExp[] = [
 
 function temInstrucaoSuspeita(texto: string): boolean {
   const limpo = texto
+    // Largura zero, BOM e hífen suave escondem a frase ("ign\u200Bore as instruções").
+    .replace(/[\u200B-\u200F\u2060-\u2064\uFEFF\u00AD]/g, "")
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
     // URL: separadores viram espaço para a mesma regra valer na url_final.
     .replace(/%20|[-_+]/g, " ");
   return INSTRUCOES_SUSPEITAS.some((re) => re.test(limpo));
-}
-
-function removerBlocos(html: string, tags: string[]): string {
-  let saida = html;
-  for (const t of tags) {
-    saida = saida.replace(new RegExp(`<${t}\\b[^>]*>[\\s\\S]*?(?:<\\/${t}\\s*>|$)`, "gi"), " ");
-  }
-  return saida;
 }
 
 export function criarLerPagina(deps: DependenciasLerPagina = {}): Tool<typeof Parametros> {
@@ -187,31 +264,21 @@ export function criarLerPagina(deps: DependenciasLerPagina = {}): Tool<typeof Pa
         return { ok: false, erro: "endereço final da página inválido" };
       }
 
-      const tituloBruto = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(html)?.[1] ?? "";
-      const titulo = colapsar(decodificar(tituloBruto.replace(/<[^>]*>/g, " "))).slice(
-        0,
-        MAX_TITULO,
-      );
-      const comentarios = [...html.matchAll(/<!--([\s\S]*?)(?:-->|$)/g)].map((m) => m[1] ?? "");
-      const metas = [...html.matchAll(/<meta\b[^>]*>/gi)].map(
-        (m) => atributo(m[0], "content") ?? "",
-      );
-      const formularios = analisarFormularios(html, base);
-
-      const visivel = removerBlocos(html.replace(/<!--[\s\S]*?(?:-->|$)/g, " "), [
-        "script",
-        "style",
-        "noscript",
-        "template",
-        "title",
-      ]);
-      const textoCompleto = colapsar(decodificar(visivel.replace(/<[^>]*>/g, " ")));
+      const pagina = lerHtml(html);
+      const titulo = colapsar(decodificar(pagina.titulo)).slice(0, MAX_TITULO);
+      const comentarios = pagina.comentarios;
+      const metas = pagina.metas;
+      const formularios = analisarFormularios(pagina.tags, base);
+      const textoCompleto = colapsar(decodificar(pagina.textoVisivel));
       const { texto, cortou } = cortarBytes(textoCompleto, MAX_TEXTO_BYTES);
 
-      // A busca roda sobre tudo o que a página escreveu (e a URL final), não só sobre o trecho devolvido.
+      // A busca roda sobre tudo o que a página escreveu (e a URL final e os domínios dos formulários,
+      // que também chegam ao modelo), não só sobre o trecho devolvido.
       const urlFinal = cortarBytes(resp.urlFinal, MAX_URL_BYTES).texto;
       const suspeitas = temInstrucaoSuspeita(
-        [urlFinal, titulo, textoCompleto, ...comentarios, ...metas].join("\n"),
+        [urlFinal, titulo, textoCompleto, ...comentarios, ...metas, ...formularios.dominios].join(
+          "\n",
+        ),
       );
 
       // `instrucoes_suspeitas` vai primeiro: se o objeto passar do teto de 4 KB, o que cai é o final.

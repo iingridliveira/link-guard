@@ -136,6 +136,7 @@ async function validarEResolver(
   op: OpcoesRedeSegura,
   signal: AbortSignal,
 ): Promise<string> {
+  if (signal.aborted) throw signal.reason;
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new RedeSeguraErro(
       `Só links http e https podem ser analisados (recebido: ${url.protocol}).`,
@@ -157,7 +158,8 @@ async function validarEResolver(
     );
   }
   const porta = url.port === "" ? (url.protocol === "https:" ? 443 : 80) : Number(url.port);
-  const liberados = op.permitirIpsParaTeste ?? [];
+  // Brecha só para testes: em produção é ignorada, mesmo que alguém a repasse.
+  const liberados = process.env.NODE_ENV === "production" ? [] : (op.permitirIpsParaTeste ?? []);
 
   const ips = isIP(hostname)
     ? [hostname]
@@ -282,7 +284,9 @@ export async function buscarSeguro(
     timeoutMs,
   );
   const aoCancelar = () => controle.abort(new RedeSeguraErro("A consulta foi cancelada."));
-  op.signal?.addEventListener("abort", aoCancelar, { once: true });
+  // Sinal já abortado antes da chamada: o evento "abort" não dispara de novo, então cancela já.
+  if (op.signal?.aborted) aoCancelar();
+  else op.signal?.addEventListener("abort", aoCancelar, { once: true });
 
   try {
     let url: URL;
