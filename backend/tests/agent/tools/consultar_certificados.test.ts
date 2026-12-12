@@ -99,6 +99,18 @@ describe("consultar_certificados", () => {
     expect(r.dados).toMatchObject({ total: 2, truncado: true });
   });
 
+  it("AG-07: corpo truncado não informa data do primeiro certificado (histórico incompleto)", async () => {
+    const corpo = JSON.stringify(fixture).slice(0, -30);
+    const r = await ferramenta(() => Promise.resolve(resposta(200, corpo, true))).executar({
+      dominio: "example.com",
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.dados).toMatchObject({ historico_incompleto: true });
+    expect(r.dados).not.toHaveProperty("primeiro_emitido_em");
+    expect(r.dados).not.toHaveProperty("dias_desde_primeiro");
+  });
+
   it("AG-05: corpo truncado sem nenhuma entrada completa vira ok:false", async () => {
     const r = await ferramenta(() => Promise.resolve(resposta(200, '[{"issuer_na', true))).executar(
       { dominio: "example.com" },

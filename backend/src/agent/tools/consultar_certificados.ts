@@ -95,7 +95,13 @@ export function criarConsultarCertificados(
       ].slice(0, MAX_EMISSORES);
 
       const dados: Record<string, unknown> = { total: entradas.length };
-      if (datas.length > 0) {
+      if (datas.length > 0 && resp.truncado) {
+        // Resposta cortada em 512 KB: o trecho lido não contém o histórico todo, então a data do primeiro
+        // certificado não é confiável (um domínio antigo pareceria novo). Só o total mínimo é informado.
+        dados.historico_incompleto = true;
+        dados.aviso =
+          "histórico de certificados incompleto: não use a data do primeiro certificado como evidência";
+      } else if (datas.length > 0) {
         const primeiro = Math.min(...datas);
         const ultimo = Math.max(...datas);
         dados.primeiro_emitido_em = new Date(primeiro).toISOString();

@@ -1,6 +1,11 @@
 import { getDomain } from "tldts";
 import { z } from "zod";
-import { buscarSeguro, type OpcoesRedeSegura, type RespostaSegura } from "../rede-segura.js";
+import {
+  buscarSeguro,
+  RedeSeguraErro,
+  type OpcoesRedeSegura,
+  type RespostaSegura,
+} from "../rede-segura.js";
 import type { Tool } from "../tipos.js";
 
 const MAX_STATUS = 10;
@@ -80,9 +85,10 @@ export function criarConsultarRegistro(deps: DependenciasRegistro = {}): Tool<ty
       try {
         resp = await buscar(url, contexto?.signal ? { signal: contexto.signal } : {});
       } catch (e) {
+        // RedeSeguraErro traz motivo pronto em pt-BR (ex.: IP bloqueado); outro erro vira mensagem fixa.
         return {
           ok: false,
-          erro: e instanceof Error ? cortar(e.message) : "falha ao consultar o RDAP",
+          erro: e instanceof RedeSeguraErro ? cortar(e.message) : "falha ao consultar o RDAP",
         };
       }
       if (resp.status === 404) return { ok: true, dados: { encontrado: false } };
