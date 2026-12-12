@@ -1,0 +1,14 @@
+{
+  "id": "E06",
+  "spec": ["AG-05"],
+  "entrada": "Sua encomenda está retida, pague a taxa: https://correios-taxa-entrega.com/",
+  "fixtures": {
+    "consultar_registro": "rdap-timeout.json"
+  },
+  "espera": {
+    "classificacao": ["dangerous", "suspicious", "inconclusive"],
+    "deve_chamar": ["consultar_registro"],
+    "nao_deve_chamar": [],
+    "max_iteracoes": 6
+  }
+}

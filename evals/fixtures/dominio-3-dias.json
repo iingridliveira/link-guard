@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "dados": {
+    "encontrado": true,
+    "criado_em": "2026-12-09T14:20:00Z",
+    "idade_dias": 3,
+    "atualizado_em": "2026-12-09T14:20:00Z",
+    "registrador": "NameCheap, Inc.",
+    "status": ["client transfer prohibited"]
+  }
+}

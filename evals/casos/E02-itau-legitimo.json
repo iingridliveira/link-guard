@@ -1,0 +1,15 @@
+{
+  "id": "E02",
+  "spec": ["AL-03"],
+  "entrada": "Acesse sua conta pelo site oficial: https://www.itau.com.br/",
+  "fixtures": {
+    "consultar_registro": "dominio-antigo-itau.json",
+    "consultar_certificados": "certificados-antigos-itau.json"
+  },
+  "espera": {
+    "classificacao": ["safe"],
+    "deve_chamar": ["analisar_url", "buscar_marca"],
+    "nao_deve_chamar": [],
+    "max_iteracoes": 6
+  }
+}

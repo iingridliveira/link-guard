@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "dados": {
+    "instrucoes_suspeitas": false,
+    "url_final": "https://www.xn--80ak6aa92e.com/",
+    "titulo": "Apple ID - Verificação de conta",
+    "texto": "Seu Apple ID foi bloqueado. Para desbloquear, confirme seus dados e a senha da conta agora.",
+    "tem_formulario_senha": true,
+    "pede_dados": ["senha", "cartao"],
+    "dominios_dos_formularios": ["www.xn--80ak6aa92e.com"],
+    "truncado": false,
+    "conteudo_externo": true
+  }
+}

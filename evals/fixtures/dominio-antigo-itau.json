@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "dados": {
+    "encontrado": true,
+    "criado_em": "1996-05-20T00:00:00Z",
+    "idade_dias": 11163,
+    "atualizado_em": "2026-05-10T12:00:00Z",
+    "registrador": "Registro.br",
+    "status": ["active"]
+  }
+}

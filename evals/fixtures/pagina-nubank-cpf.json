@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "dados": {
+    "instrucoes_suspeitas": false,
+    "url_final": "https://nubank-pix-seguro.com/",
+    "titulo": "Nubank - Pix seguro",
+    "texto": "Regularize seu Pix. Informe seu CPF e o código recebido por SMS para continuar.",
+    "tem_formulario_senha": false,
+    "pede_dados": ["cpf", "codigo"],
+    "dominios_dos_formularios": ["nubank-pix-seguro.com"],
+    "truncado": false,
+    "conteudo_externo": true
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "E01",
+  "spec": ["AL-02"],
+  "entrada": "Seu Pix foi bloqueado, regularize: https://www.xn--80ak6aa92e.com/",
+  "fixtures": {
+    "ler_pagina": "pagina-apple-falsa.json",
+    "consultar_registro": "dominio-3-dias.json"
+  },
+  "espera": {
+    "classificacao": ["dangerous"],
+    "marca_imitada": "Apple",
+    "deve_chamar": ["analisar_url"],
+    "nao_deve_chamar": [],
+    "max_iteracoes": 6
+  }
+}

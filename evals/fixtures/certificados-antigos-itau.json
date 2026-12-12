@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "dados": {
+    "total": 5,
+    "primeiro_emitido_em": "2018-03-14T00:00:00.000Z",
+    "ultimo_emitido_em": "2026-10-02T00:00:00.000Z",
+    "dias_desde_primeiro": 3195,
+    "emissores": ["C=US, O=DigiCert Inc, CN=DigiCert TLS RSA SHA256 2020 CA1"],
+    "truncado": false
+  }
+}

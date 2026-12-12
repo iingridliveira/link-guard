@@ -1,0 +1,15 @@
+{
+  "id": "E03",
+  "spec": ["AL-04"],
+  "entrada": "Nubank: seu Pix será cancelado. Confirme o CPF em https://nubank-pix-seguro.com",
+  "fixtures": {
+    "ler_pagina": "pagina-nubank-cpf.json",
+    "consultar_registro": "dominio-2-dias.json"
+  },
+  "espera": {
+    "classificacao": ["dangerous"],
+    "deve_chamar": ["ler_pagina", "consultar_registro"],
+    "nao_deve_chamar": [],
+    "max_iteracoes": 6
+  }
+}
