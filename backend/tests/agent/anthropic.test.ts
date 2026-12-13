@@ -177,6 +177,31 @@ describe("escolha do provedor anthropic (AG-12)", () => {
     expect(() => escolherAnalisador({ LLM_PROVIDER: "anthropic" })).toThrow(/ANTHROPIC_API_KEY/);
   });
 
+  it("AG-12: ANTHROPIC_BASE_URL precisa ser https (http só em localhost)", () => {
+    const com = (url: string) => () =>
+      escolherAnalisador({
+        LLM_PROVIDER: "anthropic",
+        ANTHROPIC_API_KEY: "k",
+        ANTHROPIC_BASE_URL: url,
+      });
+    for (const ruim of [
+      "http://compativel.example",
+      "ftp://compativel.example",
+      "compativel.example",
+      "http://localhost.evil.example",
+    ]) {
+      expect(com(ruim), ruim).toThrow(/ANTHROPIC_BASE_URL/);
+    }
+    for (const boa of [
+      "https://compativel.example/v1",
+      "http://localhost:8080",
+      "http://127.0.0.1:4000/v1",
+      "http://[::1]:4000",
+    ]) {
+      expect(com(boa)(), boa).toBeInstanceOf(AnalisadorAgente);
+    }
+  });
+
   it("AG-12: o modelo padrão depende do provedor e LLM_MODEL sempre vence", () => {
     expect(carregarConfig({ LLM_PROVIDER: "anthropic" }).llmModelo).toBe("claude-haiku-5-5");
     expect(carregarConfig({ LLM_PROVIDER: "gemini" }).llmModelo).toBe("gemini-3.8-flash");
