@@ -48,3 +48,18 @@ export function custoUsd(
   if (!preco) return 0;
   return (tokensEntrada * preco.entrada + tokensSaida * preco.saida) / 1_000_000;
 }
+
+/**
+ * AG-11: diz por que o custo sairia 0, para o servidor avisar na subida (em vez de registrar custo 0 em silêncio).
+ * `null` quando há preço (tabela ou as duas variáveis de env).
+ */
+export function avisoDePreco(modelo: string, env: NodeJS.ProcessEnv = process.env): string | null {
+  const entrada = precoDoEnv(env.LLM_PRECO_ENTRADA_USD_1M);
+  const saida = precoDoEnv(env.LLM_PRECO_SAIDA_USD_1M);
+  if (entrada !== undefined && saida !== undefined) return null;
+  if ((entrada === undefined) !== (saida === undefined)) {
+    return "Defina LLM_PRECO_ENTRADA_USD_1M e LLM_PRECO_SAIDA_USD_1M juntas; com só uma, as duas são ignoradas.";
+  }
+  if (Object.hasOwn(PRECOS_USD_POR_MILHAO, modelo)) return null;
+  return `Sem preço para o modelo ${modelo}: o custo das análises será 0. Defina LLM_PRECO_ENTRADA_USD_1M e LLM_PRECO_SAIDA_USD_1M.`;
+}

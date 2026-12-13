@@ -1,5 +1,6 @@
 import { buildApp } from "./app.js";
 import { escolherAnalisador } from "./agent/provedor.js";
+import { avisoDePreco } from "./agent/llm/precos.js";
 import { carregarConfig } from "./config.js";
 import { criarBanco } from "./db/cliente.js";
 import { criarRepositorio } from "./db/repositorio.js";
@@ -40,6 +41,9 @@ const app = await buildApp({
       }),
     }),
 });
+// AG-11: avisa na subida se o custo das análises vai sair 0 (modelo fora da tabela e sem LLM_PRECO_*).
+const semPreco = process.env.LLM_PROVIDER === "falso" ? null : avisoDePreco(config.llmModelo);
+if (semPreco) app.log.warn(semPreco);
 const retencao = config.retencaoAgendada
   ? agendarRetencao(() => aplicarRetencao(db, { dias: config.retencaoTextoDias }), {
       aoFalhar: (err) => app.log.error({ err }, "falha na limpeza de retenção"),
