@@ -5,12 +5,13 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node -e \"require('fs').cpSync('src/agent/prompts','dist/agent/prompts',{recursive:true})\"",
     "dev": "tsx watch src/server.ts",
     "start": "node dist/server.js",
+    "start:prod": "node dist/db/migrar.js && node dist/server.js",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrar.ts",
     "retencao": "tsx src/retencao.ts",

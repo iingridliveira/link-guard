@@ -1,0 +1,39 @@
+# Blueprint do Render para o backend (S6a). Guia dos valores: backend/DEPLOY.md.
+# Sem credenciais aqui: todo segredo é `sync: false` e é preenchido no painel do Render.
+services:
+  - type: web
+    name: link-guard-backend
+    runtime: node
+    region: oregon
+    # Só a branch principal (já mesclada) publica; branches e PRs não mesclados nunca fazem deploy.
+    branch: main
+    autoDeployTrigger: commit
+    # Raiz do monorepo: preserva workspaces (@link-guard/analyzer) e data/brands.json.
+    # --include=dev: o build precisa do typescript mesmo com NODE_ENV=production.
+    buildCommand: npm ci --include=dev && npm run build -w backend
+    # Aplica as migrações do Drizzle e só então sobe; se a migração falhar, o servidor não inicia.
+    startCommand: npm run start:prod -w backend
+    healthCheckPath: /api/saude
+    previews:
+      generation: off
+    envVars:
+      # >=22.18: o backend compilado importa o analyzer em .ts (type stripping sem flag).
+      - key: NODE_VERSION
+        value: 22.18.0
+      - key: NODE_ENV
+        value: production
+      # Um salto de proxy do Render à frente do backend (limite por IP, API-10).
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DATABASE_URL # string de conexão do Neon (com sslmode=require)
+        sync: false
+      - key: CORS_ORIGENS # origem(ns) da Vercel, separadas por vírgula
+        sync: false
+      - key: LLM_PROVIDER # gemini | anthropic
+        sync: false
+      - key: LLM_MODEL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
