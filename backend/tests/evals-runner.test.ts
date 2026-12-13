@@ -179,6 +179,20 @@ describe("runner de evals (S5a)", () => {
     expect(verificarAmbiente({ LLM_PROVIDER: "gemini", GEMINI_API_KEY: "x" })).toBeUndefined();
     expect(verificarAmbiente({ LLM_PROVIDER: "falso" })).toBeUndefined();
   });
+
+  it("AG-12: o runner aplica a mesma validação de ANTHROPIC_BASE_URL do servidor", () => {
+    const base = { LLM_PROVIDER: "anthropic", ANTHROPIC_API_KEY: "k" };
+    expect(verificarAmbiente({ ...base, ANTHROPIC_BASE_URL: "http://compativel.example" })).toMatch(
+      /ANTHROPIC_BASE_URL/,
+    );
+    expect(
+      verificarAmbiente({ ...base, ANTHROPIC_BASE_URL: "https://compativel.example/v1" }),
+    ).toBeUndefined();
+    expect(
+      verificarAmbiente({ ...base, ANTHROPIC_BASE_URL: "http://localhost:4000" }),
+    ).toBeUndefined();
+    expect(verificarAmbiente(base)).toBeUndefined();
+  });
 });
 
 // "Nunca acessa a internet" é provado por comportamento em tests/evals-sem-rede.test.ts

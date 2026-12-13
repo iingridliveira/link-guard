@@ -7,6 +7,8 @@ import { lerPromptSistema } from "../backend/src/agent/analisador-agente.js";
 import { criarAdaptadorAnthropic } from "../backend/src/agent/llm/anthropic.js";
 import { criarAdaptadorGemini } from "../backend/src/agent/llm/gemini.js";
 import { LlmFalso } from "../backend/src/agent/llm/falso.js";
+import { avisoDePreco } from "../backend/src/agent/llm/precos.js";
+import { validarBaseUrl } from "../backend/src/agent/provedor.js";
 import { toolsDoAgente } from "../backend/src/agent/tools/index.js";
 import { extrairUrls } from "../backend/src/rotas/analises.js";
 import type { ToolCall, Veredito } from "../backend/src/db/repositorio.js";
@@ -265,9 +267,15 @@ export function verificarAmbiente(env: Record<string, string | undefined>): stri
   if (provedor !== "gemini" && provedor !== "anthropic")
     return `LLM_PROVIDER=${provedor} não é suportado nos evals (use gemini, anthropic ou falso).`;
   if (provedor === "anthropic") {
-    return env.ANTHROPIC_API_KEY
-      ? undefined
-      : "Os evals usam o LLM real: defina ANTHROPIC_API_KEY (ou LLM_PROVIDER=falso para só exercitar o runner).";
+    if (!env.ANTHROPIC_API_KEY) {
+      return "Os evals usam o LLM real: defina ANTHROPIC_API_KEY (ou LLM_PROVIDER=falso para só exercitar o runner).";
+    }
+    try {
+      validarBaseUrl(env.ANTHROPIC_BASE_URL);
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
+    return undefined;
   }
   if (!env.GEMINI_API_KEY) {
     return "Os evals usam o LLM real: defina GEMINI_API_KEY (ou LLM_PROVIDER=falso para só exercitar o runner).";
@@ -292,6 +300,10 @@ export async function main(
   }
   const config = carregarConfig(env);
   const modelo = config.llmModelo;
+  // AG-11: o relatório também avisa quando o custo vai sair 0 (modelo sem preço e sem LLM_PRECO_*).
+  const semPreco =
+    env.LLM_PROVIDER === "falso" ? null : avisoDePreco(modelo, env as NodeJS.ProcessEnv);
+  if (semPreco) console.warn(`aviso: ${semPreco}`);
   const criarLlm: () => AdaptadorLLM =
     env.LLM_PROVIDER === "falso"
       ? () => new LlmFalso()
@@ -300,7 +312,7 @@ export async function main(
             criarAdaptadorAnthropic({
               apiKey: env.ANTHROPIC_API_KEY ?? "",
               modelo,
-              baseUrl: env.ANTHROPIC_BASE_URL || undefined,
+              baseUrl: validarBaseUrl(env.ANTHROPIC_BASE_URL),
             })
         : () => criarAdaptadorGemini({ apiKey: env.GEMINI_API_KEY ?? "", modelo });
   try {

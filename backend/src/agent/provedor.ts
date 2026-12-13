@@ -52,7 +52,7 @@ export function escolherAnalisador(
 const HOSTS_LOCAIS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /** `ANTHROPIC_BASE_URL` leva as mensagens dos usuários: só https (http apenas para um proxy local). */
-function validarBaseUrl(valor: string | undefined): string | undefined {
+export function validarBaseUrl(valor: string | undefined): string | undefined {
   if (!valor) return undefined;
   const url = URL.canParse(valor) ? new URL(valor) : null;
   const ok =
