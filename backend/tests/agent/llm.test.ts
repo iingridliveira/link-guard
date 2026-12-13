@@ -117,3 +117,18 @@ describe("LLM falso (AG-01, AG-12)", () => {
     expect(deNovo).toEqual(golpe);
   });
 });
+
+describe("AG-11: aviso quando o custo sairia 0", () => {
+  it("AG-11: modelo fora da tabela e sem LLM_PRECO_* gera aviso; com as duas variáveis, não", async () => {
+    const { avisoDePreco } = await import("../../src/agent/llm/precos.js");
+    expect(avisoDePreco("claude-haiku-5-5", {})).toMatch(/custo das análises será 0/);
+    expect(
+      avisoDePreco("claude-haiku-5-5", {
+        LLM_PRECO_ENTRADA_USD_1M: "1",
+        LLM_PRECO_SAIDA_USD_1M: "5",
+      }),
+    ).toBeNull();
+    expect(avisoDePreco("claude-haiku-5-5", { LLM_PRECO_ENTRADA_USD_1M: "1" })).toMatch(/juntas/);
+    expect(avisoDePreco("gemini-3.8-flash", {})).toBeNull();
+  });
+});

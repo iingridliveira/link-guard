@@ -65,6 +65,23 @@ describe("adaptador Gemini (AG-01, AG-04, AG-11, AG-15)", () => {
     expect(c?.contents).toEqual([{ role: "user", parts: [{ text: "olá" }] }]);
   });
 
+  it("API-06: pede raciocínio curto (low por padrão, LLM_THINKING muda) para caber nos 20 s", async () => {
+    const antes = process.env.LLM_THINKING;
+    try {
+      delete process.env.LLM_THINKING;
+      const a = clienteFalso([{ candidates: [{ content: { parts: [{ text: "ok" }] } }] }]);
+      await new AdaptadorGemini(a.cliente, "gemini-x").gerar(pedido());
+      expect(a.chamadas[0]?.config.thinkingConfig).toEqual({ thinkingLevel: "low" });
+      process.env.LLM_THINKING = "minimal";
+      const b = clienteFalso([{ candidates: [{ content: { parts: [{ text: "ok" }] } }] }]);
+      await new AdaptadorGemini(b.cliente, "gemini-x").gerar(pedido());
+      expect(b.chamadas[0]?.config.thinkingConfig).toEqual({ thinkingLevel: "minimal" });
+    } finally {
+      if (antes === undefined) delete process.env.LLM_THINKING;
+      else process.env.LLM_THINKING = antes;
+    }
+  });
+
   it("AG-11: lê function calls, texto e tokens do usageMetadata", async () => {
     const { cliente } = clienteFalso([
       {

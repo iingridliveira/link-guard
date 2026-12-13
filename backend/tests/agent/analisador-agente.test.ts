@@ -77,15 +77,21 @@ describe("analisador real na API (S3d)", () => {
     ).rejects.toThrow("429");
   });
 
-  it("AG-14: só llm/gemini.ts importa @google/genai", () => {
+  it("AG-14: só llm/gemini.ts importa @google/genai e só llm/anthropic.ts importa @anthropic-ai/sdk", () => {
     const raiz = fileURLToPath(new URL("../../src/", import.meta.url));
     const arquivos = (readdirSync(raiz, { recursive: true }) as string[]).filter((f) =>
       f.endsWith(".ts"),
     );
-    const importam = arquivos
-      .filter((f) => /from\s+["']@google\/genai["']/.test(readFileSync(raiz + f, "utf8")))
-      .map((f) => f.replaceAll("\\", "/"));
-    expect(importam).toEqual(["agent/llm/gemini.ts"]);
+    const quemImporta = (pacote: string) =>
+      arquivos
+        .filter((f) =>
+          new RegExp(`from\\s+["']${pacote.replace("/", "\\/")}["']`).test(
+            readFileSync(raiz + f, "utf8"),
+          ),
+        )
+        .map((f) => f.replaceAll("\\", "/"));
+    expect(quemImporta("@google/genai")).toEqual(["agent/llm/gemini.ts"]);
+    expect(quemImporta("@anthropic-ai/sdk")).toEqual(["agent/llm/anthropic.ts"]);
   });
 
   it("AG-12: o loop usa o LLM injetado e o prompt de sistema do arquivo", async () => {

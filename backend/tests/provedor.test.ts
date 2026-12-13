@@ -65,3 +65,14 @@ describe("escolha do provedor (S2-fix-4, S3d)", () => {
     expect(prompt).toContain("refused");
   });
 });
+
+describe("AG-12: LLM_MODEL vazio (como no .env.example)", () => {
+  it("AG-12: LLM_MODEL vazio usa o padrão do provedor", () => {
+    expect(carregarConfig({ LLM_PROVIDER: "anthropic", LLM_MODEL: "" }).llmModelo).toBe(
+      "claude-haiku-5-5",
+    );
+    expect(carregarConfig({ LLM_PROVIDER: "gemini", LLM_MODEL: "" }).llmModelo).toBe(
+      "gemini-3.8-flash",
+    );
+  });
+});

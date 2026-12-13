@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "dados": {
+    "encontrado": true,
+    "criado_em": "2026-12-11T08:00:00Z",
+    "idade_dias": 1,
+    "atualizado_em": "2026-12-11T08:00:00Z",
+    "registrador": "NameSilo, LLC",
+    "status": ["client transfer prohibited"]
+  }
+}

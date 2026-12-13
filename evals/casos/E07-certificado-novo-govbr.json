@@ -1,0 +1,15 @@
+{
+  "id": "E07",
+  "spec": ["AL-04"],
+  "entrada": "Seu CPF tem pendência. Regularize no gov.br: https://gov-br-regularizacao.com/",
+  "fixtures": {
+    "consultar_registro": "dominio-1-dia.json",
+    "consultar_certificados": "certificados-1-dia-govbr.json"
+  },
+  "espera": {
+    "classificacao": ["dangerous", "suspicious"],
+    "deve_chamar": ["consultar_certificados"],
+    "nao_deve_chamar": [],
+    "max_iteracoes": 6
+  }
+}
