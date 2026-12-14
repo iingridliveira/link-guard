@@ -1,5 +1,5 @@
 /**
- * Cliente do backend para o botão "Analisar com IA" do popup (specs/api.md).
+ * Cliente do backend para o botão "Analisar com IA" (specs/api.md). Roda só no service worker (ADR-0003).
  * Só usa `POST /api/analises`; a chave do LLM fica no backend (ADR-0001), nada de segredo aqui.
  * Os tipos repetem só a parte do contrato que o popup mostra.
  */
@@ -57,15 +57,21 @@ export const MENSAGEM_SEM_CONEXAO =
 const CHAVE_CLIENTE_ID = "link-guard:cliente-id";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Onde o id fica guardado: `chrome.storage.local` no service worker (ADR-0003). */
+export interface ArmazenamentoChaves {
+  get(chave: string): Promise<string | undefined>;
+  set(chave: string, valor: string): Promise<void>;
+}
+
 /**
- * HI-05: UUID próprio da extensão, guardado no armazenamento do popup.
+ * HI-05: UUID próprio da extensão, gerado na primeira análise e guardado.
  * É diferente do id do site (limitação aceita em specs/api.md).
  */
-export function obterClienteId(armazenamento: Storage): string {
-  const salvo = armazenamento.getItem(CHAVE_CLIENTE_ID);
-  if (salvo !== null && UUID.test(salvo)) return salvo;
+export async function obterClienteId(armazenamento: ArmazenamentoChaves): Promise<string> {
+  const salvo = await armazenamento.get(CHAVE_CLIENTE_ID);
+  if (salvo !== undefined && UUID.test(salvo)) return salvo;
   const id = crypto.randomUUID();
-  armazenamento.setItem(CHAVE_CLIENTE_ID, id);
+  await armazenamento.set(CHAVE_CLIENTE_ID, id);
   return id;
 }
 
@@ -82,7 +88,7 @@ const CLASSIFICACOES: ReadonlySet<unknown> = new Set<Classificacao>([
 ]);
 
 /** Confere o que o popup usa: um corpo fora do formato não pode quebrar a tela. */
-function ehAnalise(valor: unknown): valor is Analise {
+export function ehAnalise(valor: unknown): valor is Analise {
   if (!ehObjeto(valor) || typeof valor.id !== "string" || !ehObjeto(valor.veredito)) return false;
   if (typeof valor.url_analisada !== "string") return false;
   const v = valor.veredito;
@@ -114,13 +120,14 @@ function lerRetryAfter(valor: string | null): number | null {
 
 export function criarClienteIa(
   baseUrl: string,
-  opcoes: { fetchFn?: typeof fetch; obterClienteId: () => string },
+  opcoes: { fetchFn?: typeof fetch; obterClienteId: () => string | Promise<string> },
 ): ClienteIa {
   const base = baseUrl.replace(/\/+$/, "");
   const fetchFn = opcoes.fetchFn ?? fetch;
 
   return {
     async analisarLink(url, signal) {
+      const clienteId = await opcoes.obterClienteId();
       let resposta: Response;
       try {
         // API-05: o link vai como `texto`; não há rota nem campo próprio para a extensão.
@@ -128,7 +135,7 @@ export function criarClienteIa(
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "X-Cliente-Id": opcoes.obterClienteId(),
+            "X-Cliente-Id": clienteId,
           },
           body: JSON.stringify({ texto: url }),
           signal,

@@ -1,10 +1,9 @@
 import type { LinkAnalysisResult } from "@link-guard/analyzer";
-import { criarClienteIa, obterClienteId } from "../api";
+import { criarClienteViaServiceWorker } from "../mensagens-ia";
 import { montarAnaliseIa } from "./analise-ia";
 
-const cliente = criarClienteIa(__LINK_GUARD_API_URL__, {
-  obterClienteId: () => obterClienteId(localStorage),
-});
+// ADR-0003: o popup não faz fetch; pede a análise ao service worker.
+const cliente = criarClienteViaServiceWorker((pedido) => chrome.runtime.sendMessage(pedido));
 
 const ROTULO_LOCAL: Record<string, string> = { dangerous: "Perigoso", suspicious: "Suspeito" };
 

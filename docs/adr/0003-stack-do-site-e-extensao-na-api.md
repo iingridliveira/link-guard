@@ -2,7 +2,7 @@
 status: proposed # proposed | accepted | superseded by ADR-XXXX
 date: 2026-12-12
 affects: [web/**, extension/src/background.ts, extension/manifest.json]
-enforced-by: web/tests/ (Vitest + Testing Library), npm run check:sem-segredos-no-front, web/tests/api.test.ts (X-Cliente-Id e API-08); na extensão, o teste do cliente da API do I6
+enforced-by: web/tests/ (Vitest + Testing Library), npm run check:sem-segredos-no-front, web/tests/api.test.ts (X-Cliente-Id e API-08); extension/tests/service-worker.test.ts e extension/tests/manifest.test.ts
 ---
 
 # ADR-0003 — Stack do site (React + Vite) e como a extensão fala com a API
@@ -56,5 +56,6 @@ A extensão envia a URL do link como `texto` em `POST /api/analises` (API-05), c
 - `npm run check:sem-segredos-no-front` (CI `verificar`): falha se `web/` ou `extension/` importar SDK de LLM ou citar `*_API_KEY`.
 - `web/tests/api.test.ts`: o cliente envia `X-Cliente-Id` e só oferece nova tentativa nos códigos da API-08.
 - `web/tests/tela-analise.test.tsx` (API-09): HTML vindo do agente aparece como texto; nenhum `<img>` é criado.
-- Extensão: o teste do cliente da API no I6 (API-05) deve conferir que o `fetch` sai do service worker com a URL como `texto`.
-  Até lá, a parte da extensão desta decisão não tem garantia automática.
+- Extensão: `extension/tests/service-worker.test.ts` (I6) confere que o `fetch` sai do service worker com a URL como `texto`
+  (API-05) e o `X-Cliente-Id` do `chrome.storage.local`, e que o cliente do popup só envia mensagem, sem `fetch`.
+  `extension/tests/manifest.test.ts` confere o `host_permissions` só com a origem da API.

@@ -1,5 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
-import { criarClienteIa, obterClienteId, podeTentarDeNovo, ErroApi } from "../src/api";
+import {
+  criarClienteIa,
+  obterClienteId,
+  podeTentarDeNovo,
+  ErroApi,
+  type ArmazenamentoChaves,
+} from "../src/api";
 
 const ID = "6f1c2a4e-8b3d-4c5e-9f7a-1b2c3d4e5f60";
 
@@ -120,33 +126,28 @@ describe("cliente da IA na extensão", () => {
   });
 });
 
-function armazenamentoEmMemoria(): Storage {
+function armazenamentoEmMemoria(): ArmazenamentoChaves & { dados: Map<string, string> } {
   const dados = new Map<string, string>();
   return {
-    get length() {
-      return dados.size;
-    },
-    clear: () => dados.clear(),
-    getItem: (k) => dados.get(k) ?? null,
-    key: (i) => [...dados.keys()][i] ?? null,
-    removeItem: (k) => void dados.delete(k),
-    setItem: (k, v) => void dados.set(k, v),
+    dados,
+    get: async (chave) => dados.get(chave),
+    set: async (chave, valor) => void dados.set(chave, valor),
   };
 }
 
-describe("X-Cliente-Id da extensão", () => {
-  it("HI-05: gera um UUID na primeira vez e reaproveita depois", () => {
+describe("X-Cliente-Id da extensão (chrome.storage.local, ADR-0003)", () => {
+  it("HI-05: gera um UUID na primeira vez e reaproveita depois", async () => {
     const armazenamento = armazenamentoEmMemoria();
-    const primeiro = obterClienteId(armazenamento);
+    const primeiro = await obterClienteId(armazenamento);
     expect(primeiro).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
-    expect(obterClienteId(armazenamento)).toBe(primeiro);
+    expect(await obterClienteId(armazenamento)).toBe(primeiro);
   });
 
-  it("HI-05: troca um valor salvo que não é UUID", () => {
+  it("HI-05: troca um valor salvo que não é UUID", async () => {
     const armazenamento = armazenamentoEmMemoria();
-    armazenamento.setItem("link-guard:cliente-id", "nao-e-uuid");
-    const id = obterClienteId(armazenamento);
+    armazenamento.dados.set("link-guard:cliente-id", "nao-e-uuid");
+    const id = await obterClienteId(armazenamento);
     expect(id).not.toBe("nao-e-uuid");
-    expect(armazenamento.getItem("link-guard:cliente-id")).toBe(id);
+    expect(armazenamento.dados.get("link-guard:cliente-id")).toBe(id);
   });
 });
