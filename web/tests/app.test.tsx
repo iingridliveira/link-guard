@@ -68,6 +68,16 @@ describe("App", () => {
     ).toBeInTheDocument();
   });
 
+  it("I8a: a barra mostra a marca Link Guard, que leva à análise, com o símbolo só decorativo", () => {
+    render(<App api={apiFalsa()} />);
+    const marca = screen.getByRole("link", { name: "Link Guard" });
+    expect(marca).toHaveAttribute("href", "#/");
+    expect(marca.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    const barra = marca.closest("header");
+    expect(barra).not.toBeNull();
+    expect(within(barra as HTMLElement).getByRole("navigation")).toBeInTheDocument();
+  });
+
   it("HI-02: o link Histórico abre a lista e marca a página atual", async () => {
     const api = apiFalsa();
     render(<App api={api} />);

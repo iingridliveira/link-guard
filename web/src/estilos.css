@@ -1,4 +1,21 @@
-/* Tokens: escala de espaço de 0,25rem, cores com contraste AA sobre o fundo. */
+/* Identidade "Da dúvida ao sinal" (MIV v1.1, I8). Fontes variáveis locais, licença OFL (ver assets/fontes/). */
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("./assets/fontes/space-grotesk.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "DM Sans";
+  src: url("./assets/fontes/dm-sans.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 1000;
+  font-display: swap;
+}
+
+/* Tokens: escala de espaço de 0,25rem; texto com contraste de 4,5:1 ou mais sobre o papel e a superfície. */
 :root {
   --espaco-1: 0.25rem;
   --espaco-2: 0.5rem;
@@ -6,32 +23,46 @@
   --espaco-4: 1rem;
   --espaco-6: 1.5rem;
   --espaco-8: 2rem;
+  --espaco-12: 3rem;
 
-  --cor-texto: #1c1f23;
-  --cor-texto-suave: #4a5058;
-  --cor-fundo: #f6f7f9;
-  --cor-superficie: #ffffff;
-  --cor-borda: #c9ced6;
-  --cor-acao: #0b5cad;
-  --cor-acao-hover: #084a8c;
-  --cor-foco: #0b5cad;
+  /* Base quase monocromática */
+  --cor-texto: #201b27; /* tinta: 15,6:1 sobre o papel */
+  --cor-texto-suave: #62566a; /* 6,4:1 */
+  --cor-fundo: #faf6ec; /* papel */
+  --cor-superficie: #fffaf4;
+  --cor-borda: #8d76a1; /* controles: 3,7:1 */
+  --cor-borda-suave: #ddd2e2; /* divisórias decorativas */
+  --cor-noite: #141218;
+  --cor-ameixa: #352443;
+  --cor-acao: #201b27;
+  --cor-acao-hover: #443052;
+  --cor-link: #7543b8; /* 6:1 */
+  --cor-foco: #7543b8;
 
-  --cor-golpe: #b3261e;
-  --cor-golpe-fundo: #fdecea;
-  --cor-suspeito: #8a5300;
-  --cor-suspeito-fundo: #fff4e0;
-  --cor-seguro: #1e6b34;
-  --cor-seguro-fundo: #e8f5ec;
-  --cor-neutro: #4a5058;
-  --cor-neutro-fundo: #eef0f3;
+  /* Cores expressivas: só na marca e na cena, nunca como único sinal de estado */
+  --cor-violeta: #bc9bf1;
+  --cor-coral: #ff9f84;
+  --cor-ouro: #f7cc73;
+  --cor-menta: #91ddca;
 
-  --raio: 6px;
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    sans-serif;
+  /* Cores semânticas do veredito: sempre com rótulo em texto */
+  --cor-golpe: #751f28;
+  --cor-golpe-fundo: #ffe1df;
+  --cor-suspeito: #593700;
+  --cor-suspeito-fundo: #fff1cf;
+  --cor-seguro: #194f43;
+  --cor-seguro-fundo: #d7f5e9;
+  --cor-neutro: #463653;
+  --cor-neutro-fundo: #eee5f3;
+
+  --fonte-titulo: "Space Grotesk", Arial, sans-serif;
+  --fonte-texto: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --raio: 10px;
+  --raio-painel: 20px;
+  --sombra: 5px 6px 0 #8d76a1;
+
+  font-family: var(--fonte-texto);
   line-height: 1.5;
   color: var(--cor-texto);
   background: var(--cor-fundo);
@@ -45,6 +76,17 @@ body {
   margin: 0;
 }
 
+a {
+  color: var(--cor-link);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--fonte-titulo);
+  letter-spacing: -0.02em;
+}
+
 .pagina {
   max-width: 42rem;
   margin: 0 auto;
@@ -53,8 +95,9 @@ body {
 
 .cabecalho h1 {
   margin: 0 0 var(--espaco-2);
-  font-size: 1.75rem;
-  line-height: 1.2;
+  font-size: 2.25rem;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
 }
 
 .subtitulo {
@@ -303,7 +346,7 @@ button:disabled {
   }
 
   .cabecalho h1 {
-    font-size: 2.25rem;
+    font-size: 3.25rem;
   }
 }
 
@@ -327,24 +370,69 @@ button:disabled {
   font-weight: 600;
 }
 
-/* Navegação (I4) */
+/* Barra superior com a marca e a navegação (I4, I8) */
+.barra {
+  color: #fffaf4;
+  background: var(--cor-noite);
+  border-bottom: 1px solid #423747;
+}
+
+.barra__conteudo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-2) var(--espaco-6);
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: var(--espaco-2) var(--espaco-4);
+}
+
+/* Sobre o fundo escuro, o roxo do foco não tem contraste: usa o ouro (12:1). */
+.barra :focus-visible {
+  outline-color: var(--cor-ouro);
+}
+
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  min-height: 2.75rem;
+  font: 700 1.25rem var(--fonte-titulo);
+  letter-spacing: -0.04em;
+  color: inherit;
+  text-decoration: none;
+}
+
+.marca svg {
+  width: 2rem;
+  height: 2rem;
+  color: var(--cor-menta);
+}
+
 .navegacao {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--espaco-2) var(--espaco-4);
-  margin-bottom: var(--espaco-6);
-  padding-bottom: var(--espaco-3);
-  border-bottom: 1px solid var(--cor-borda);
+  gap: 0 var(--espaco-6);
 }
 
 .navegacao a {
-  padding: var(--espaco-2) 0;
-  color: var(--cor-acao);
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: #ede4f0; /* 15:1 sobre a noite */
   font-weight: 600;
+  text-decoration: none;
+}
+
+.navegacao a:hover {
+  text-decoration: underline;
 }
 
 .navegacao a[aria-current="page"] {
-  color: var(--cor-texto);
+  color: #fffaf4;
+  text-decoration: underline;
+  text-decoration-color: var(--cor-ouro);
   text-decoration-thickness: 3px;
   text-underline-offset: 6px;
 }
@@ -547,7 +635,7 @@ section > h2 {
 }
 
 .botao-perigo:hover:not(:disabled) {
-  background: #8f1e18;
+  background: #5c1820;
 }
 
 .confirmar {
