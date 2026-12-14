@@ -164,19 +164,19 @@ export function registrarRotasMural(app: FastifyInstance, deps: DepsMural): void
   // MU-04: pública (o hook de X-Cliente-Id dispensa só este método + padrão de rota).
   // Rate limit de leitura por IP separado das escritas + cache curto invalidado após publicação.
   app.get("/api/mural", async (req, reply) => {
+    // Erros de limite ou banco não podem ficar em cache. Só respostas com dados recebem cache público.
+    reply.header("Cache-Control", "no-store");
     const liberar = await limitadorLeitura.verificar("anon", req.ip);
     try {
-      const maxAge = Math.floor(cacheTtlMs / 1000);
-      reply.header("Cache-Control", maxAge > 0 ? `public, max-age=${maxAge}` : "no-store");
       const agora = agoraFn();
-      if (cacheLeitura !== null && cacheLeitura.expiraEm > agora) {
-        return { itens: cacheLeitura.itens };
-      }
-      const itens = (await comBanco(() => mural.listarPublicas(LIMITE_MURAL))).map(publico);
-      if (cacheTtlMs > 0) {
+      if (cacheLeitura === null || cacheLeitura.expiraEm <= agora) {
+        const itens = (await comBanco(() => mural.listarPublicas(LIMITE_MURAL))).map(publico);
+        if (cacheTtlMs <= 0) return { itens };
         cacheLeitura = { itens, expiraEm: agora + cacheTtlMs };
       }
-      return { itens };
+      const maxAge = Math.floor((cacheLeitura.expiraEm - agoraFn()) / 1000);
+      if (maxAge > 0) reply.header("Cache-Control", `public, max-age=${maxAge}`);
+      return { itens: cacheLeitura.itens };
     } finally {
       liberar();
     }

@@ -592,11 +592,34 @@ describe("MU-02/MU-03/MU-04: publicação e listagem", () => {
     expect(terceira.statusCode).toBe(429);
     expect(terceira.json().erro.codigo).toBe("LIMITE_EXCEDIDO");
     expect(terceira.headers["retry-after"]).toBeDefined();
+    expect(terceira.headers["cache-control"]).toBe("no-store");
 
     // limite de leitura não bloqueia escrita
     const cliente = randomUUID();
     const id = await novaAnalise(cliente, { url: "https://escrita-livre.com.br/x" });
     expect((await propor(app, cliente, { analise_id: id })).statusCode).toBe(201);
+  });
+
+  it("MU-04: GET /api/mural não permite cache do 503 do banco e volta a servir após recuperação", async () => {
+    const mural = criarRepositorioMural(db, {
+      marcasPermitidas: NOMES_MARCAS,
+      avisosPermitidos: AVISOS_FIXOS,
+    });
+    const spyListar = vi
+      .spyOn(mural, "listarPublicas")
+      .mockRejectedValueOnce(new Error("banco fora"));
+    const agora = Date.now();
+    const app = await criar({ agora: () => agora, mural, cacheTtlMs: 30_000 });
+
+    const erro = await listar(app);
+    expect(erro.statusCode).toBe(503);
+    expect(erro.json().erro.codigo).toBe("BANCO_INDISPONIVEL");
+    expect(erro.headers["cache-control"]).toBe("no-store");
+
+    const recuperada = await listar(app);
+    expect(recuperada.statusCode).toBe(200);
+    expect(recuperada.headers["cache-control"]).toBe("public, max-age=30");
+    expect(spyListar).toHaveBeenCalledTimes(2);
   });
 
   it("MU-04: GET /api/mural usa cache curto com Cache-Control e invalida após publicação", async () => {
@@ -617,6 +640,7 @@ describe("MU-02/MU-03/MU-04: publicação e listagem", () => {
     agora += 10_000;
     const r2 = await listar(app);
     expect(r2.statusCode).toBe(200);
+    expect(r2.headers["cache-control"]).toBe("public, max-age=20");
     expect(spyListar).toHaveBeenCalledTimes(1);
 
     // nova publicação invalida o cache imediatamente
