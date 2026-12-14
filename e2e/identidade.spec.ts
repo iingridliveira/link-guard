@@ -98,6 +98,15 @@ test("I8a: Tab sai da barra direto para o formulário, sem passar pela cena", as
 test.describe("Histórico e Detalhe no celular (360 px)", () => {
   test.use({ viewport: { width: 360, height: 740 } });
 
+  // Os mesmos textos de web/src/componentes/rotulos.ts (specs/api.md, "Tipos").
+  const ROTULOS = [
+    "Golpe",
+    "Suspeito",
+    "Parece seguro",
+    "Não deu para concluir",
+    "Pedido recusado",
+  ];
+
   const LINK_COMPRIDO =
     "https://atualizacao-cadastral-banco-seguro.example/regularize/conta/agora/" + "a".repeat(120);
 
@@ -113,13 +122,22 @@ test.describe("Histórico e Detalhe no celular (360 px)", () => {
     await page.goto("/#/");
     await page.getByLabel("Mensagem recebida").fill(`Seu Pix foi bloqueado: ${LINK_COMPRIDO}`);
     await page.getByRole("button", { name: "Analisar" }).click();
-    await expect(page.getByRole("region", { name: "Resultado" })).toBeVisible();
+    const resultado = page.getByRole("region", { name: "Resultado" });
+    await expect(resultado).toBeVisible();
     await semRolagemHorizontal(page);
+    // O rótulo do veredito que a tela de análise mostrou (ex.: "Golpe", "Parece seguro").
+    const rotulo = (await resultado.locator(".veredito__selo strong").textContent())?.trim() ?? "";
+    expect(ROTULOS).toContain(rotulo);
 
     await page.getByRole("link", { name: "Histórico" }).click();
     const item = page.getByRole("listitem").filter({ hasText: LINK_COMPRIDO });
     await expect(item).toBeVisible();
-    await expect(item.locator(".historico__selo")).toHaveText(/\S+\s+\S+/); // ícone + texto
+    // O selo traz o rótulo em texto e, à parte, o ícone (decorativo): a cor nunca é o único sinal.
+    const selo = item.locator(".historico__selo");
+    await expect(selo).toContainText(rotulo);
+    const icone = selo.locator("[aria-hidden='true']");
+    await expect(icone).toBeVisible();
+    await expect(icone).not.toHaveText("");
     await semRolagemHorizontal(page);
 
     await item.getByRole("link").click();
