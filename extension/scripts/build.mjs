@@ -32,5 +32,6 @@ writeFileSync(
   JSON.stringify(gerarManifest(base, apiUrl), null, 2) + "\n",
 );
 cpSync("src/popup/popup.html", `${outDir}/popup/popup.html`);
+cpSync("src/content.css", `${outDir}/content.css`);
 
 console.log(`Build concluído em ./dist (API: ${apiUrl})`);
