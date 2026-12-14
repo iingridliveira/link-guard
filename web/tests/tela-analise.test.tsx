@@ -72,10 +72,24 @@ describe("TelaAnalise: formulário", () => {
       .join(" ");
 
     expect(descricao).toMatch(/mensagem inteira é enviada ao servidor do Link Guard/);
-    expect(descricao).toMatch(/até 30 dias/);
+    // API-11 apaga só o texto em 30 dias; o link (url_analisada) e o resultado ficam.
+    expect(descricao).toMatch(/texto é apagado em 30 dias; o link e o resultado ficam guardados/);
     expect(descricao).toMatch(/serviço de IA externo/);
     expect(descricao).toMatch(/Apague dados pessoais/);
     expect(textos).toEqual([]);
+  });
+
+  it("ADR-0001: ao lado do aviso, link para os detalhes de privacidade, em nova aba", () => {
+    const { api } = apiControlada();
+    render(<TelaAnalise api={api} />);
+
+    const link = screen.getByRole("link", { name: /Detalhes de privacidade/ });
+    expect(link).toHaveAttribute(
+      "href",
+      "https://github.com/iingridliveira/link-guard/blob/main/docs/PRIVACIDADE.md",
+    );
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
 
   it("não envia mensagem vazia", async () => {
