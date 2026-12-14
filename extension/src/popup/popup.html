@@ -1,48 +1,157 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
     <title>Link Guard</title>
     <style>
+      /* Cores e espaçamentos de web/src/estilos.css. */
+      :root {
+        --espaco-1: 0.25rem;
+        --espaco-2: 0.5rem;
+        --espaco-3: 0.75rem;
+        --cor-texto: #1c1f23;
+        --cor-texto-suave: #4a5058;
+        --cor-borda: #c9ced6;
+        --cor-acao: #0b5cad;
+        --cor-acao-hover: #084a8c;
+        --cor-foco: #0b5cad;
+        --cor-golpe: #b3261e;
+        --cor-golpe-fundo: #fdecea;
+        --cor-suspeito: #8a5300;
+        --cor-suspeito-fundo: #fff4e0;
+        --cor-seguro: #1e6b34;
+        --cor-seguro-fundo: #e8f5ec;
+      }
       body {
         font-family: system-ui, sans-serif;
-        width: 280px;
+        color: var(--cor-texto);
+        width: 320px;
         margin: 0;
-        padding: 12px;
+        padding: var(--espaco-3);
       }
       h1 {
         font-size: 15px;
-        margin: 0 0 8px;
+        margin: 0 0 var(--espaco-2);
+      }
+      p {
+        margin: 0;
       }
       #summary {
         font-size: 13px;
-        color: #333;
-        margin-bottom: 8px;
+        color: var(--cor-texto-suave);
+        margin-bottom: var(--espaco-2);
       }
       ul {
         list-style: none;
         margin: 0;
         padding: 0;
-        max-height: 240px;
+      }
+      #results {
+        max-height: 420px;
         overflow-y: auto;
       }
-      li {
+      #results > li {
         font-size: 12px;
-        padding: 6px 4px;
-        border-bottom: 1px solid #eee;
+        padding: var(--espaco-2);
+        border-bottom: 1px solid var(--cor-borda);
         word-break: break-all;
       }
       .dangerous {
-        border-left: 4px solid #d32f2f;
+        border-left: 4px solid var(--cor-golpe);
       }
       .suspicious {
-        border-left: 4px solid #f9a825;
+        border-left: 4px solid var(--cor-suspeito);
+      }
+      .link__titulo {
+        font-weight: 600;
+      }
+      .link__motivos {
+        color: var(--cor-texto-suave);
+        margin-top: var(--espaco-1);
+      }
+      .ia-area {
+        margin-top: var(--espaco-2);
+        word-break: normal;
+      }
+      .botao {
+        font: inherit;
+        color: #fff;
+        background: var(--cor-acao);
+        border: 0;
+        border-radius: 4px;
+        padding: var(--espaco-1) var(--espaco-2);
+        cursor: pointer;
+      }
+      .botao:hover:not(:disabled) {
+        background: var(--cor-acao-hover);
+      }
+      .botao:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+      .botao:focus-visible,
+      [tabindex="-1"]:focus-visible {
+        outline: 2px solid var(--cor-foco);
+        outline-offset: 2px;
+      }
+      .ia-carregando,
+      .ia__confianca,
+      .ia__marca {
+        color: var(--cor-texto-suave);
+      }
+      .ia-aviso {
+        font-size: 11px;
+        color: var(--cor-texto-suave);
+        margin-top: var(--espaco-1);
+      }
+      .ia-aviso a {
+        color: var(--cor-acao);
+      }
+      .ia-aviso a:focus-visible {
+        outline: 2px solid var(--cor-foco);
+        outline-offset: 2px;
+      }
+      .ia-erro {
+        color: var(--cor-golpe);
+        margin-bottom: var(--espaco-1);
+      }
+      .ia {
+        padding: var(--espaco-2);
+        border-radius: 4px;
+        background: var(--cor-suspeito-fundo);
+      }
+      .ia--dangerous {
+        background: var(--cor-golpe-fundo);
+      }
+      .ia--safe {
+        background: var(--cor-seguro-fundo);
+      }
+      .ia__rotulo {
+        font-weight: 700;
+        font-size: 13px;
+      }
+      .ia--dangerous .ia__rotulo {
+        color: var(--cor-golpe);
+      }
+      .ia--suspicious .ia__rotulo {
+        color: var(--cor-suspeito);
+      }
+      .ia--safe .ia__rotulo {
+        color: var(--cor-seguro);
+      }
+      .ia__motivos {
+        list-style: disc;
+        padding-left: 1.25rem;
+        margin: var(--espaco-1) 0;
+      }
+      .ia__recomendacao {
+        font-weight: 600;
       }
     </style>
   </head>
   <body>
     <h1>Link Guard</h1>
-    <div id="summary">Escaneando a página...</div>
+    <div id="summary" role="status">Escaneando a página...</div>
     <ul id="results"></ul>
     <script src="popup.js"></script>
   </body>

@@ -6,9 +6,15 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "npm run typecheck && node scripts/build.mjs"
+    "test": "vitest run",
+    "build": "npm run typecheck && node scripts/build.mjs",
+    "build:prod": "npm run typecheck && node scripts/build.mjs --producao"
   },
   "dependencies": {
     "@link-guard/analyzer": "*"
+  },
+  "devDependencies": {
+    "jsdom": "^31.2.0",
+    "vitest": "^2.1.1"
   }
 }
