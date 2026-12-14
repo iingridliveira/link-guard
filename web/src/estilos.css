@@ -93,7 +93,8 @@ h3 {
   padding: var(--espaco-6) var(--espaco-4) var(--espaco-8);
 }
 
-.cabecalho h1 {
+/* Título de tela (I8b): Space Grotesk, 36 px no celular e 52 px a partir de 768 px. */
+.pagina h1 {
   margin: 0 0 var(--espaco-2);
   font-size: 2.25rem;
   line-height: 1.05;
@@ -202,8 +203,8 @@ button:disabled {
   margin-top: var(--espaco-6);
   padding: var(--espaco-4);
   background: var(--cor-superficie);
-  border: 1px solid var(--cor-borda);
-  border-radius: var(--raio);
+  border: 1px solid var(--cor-borda-suave);
+  border-radius: var(--raio-painel);
 }
 
 .etapas ol {
@@ -248,8 +249,8 @@ button:disabled {
   width: 0.875rem;
   height: 0.875rem;
   margin-top: 0.25rem;
-  border: 2px solid var(--cor-borda);
-  border-top-color: var(--cor-acao);
+  border: 2px solid var(--cor-borda-suave);
+  border-top-color: var(--cor-link);
   border-radius: 50%;
   animation: girar 0.9s linear infinite;
 }
@@ -263,11 +264,18 @@ button:disabled {
 /* Veredito (AL-05) */
 .veredito {
   margin-top: var(--espaco-6);
-  padding: var(--espaco-4);
+  padding: var(--espaco-4) var(--espaco-4) var(--espaco-6);
   background: var(--cor-superficie);
-  border: 1px solid var(--cor-borda);
-  border-left: 6px solid var(--cor-veredito, var(--cor-neutro));
-  border-radius: var(--raio);
+  border: 1px solid var(--cor-borda-suave);
+  border-top: 6px solid var(--cor-veredito, var(--cor-neutro));
+  border-radius: var(--raio-painel);
+  box-shadow: var(--sombra); /* primeiro plano: só o resultado tem sombra */
+}
+
+@media (min-width: 48rem) {
+  .veredito {
+    padding: var(--espaco-6) var(--espaco-6) var(--espaco-8);
+  }
 }
 
 .veredito--dangerous {
@@ -285,7 +293,7 @@ button:disabled {
 
 .veredito h2 {
   margin: 0 0 var(--espaco-3);
-  font-size: 1.25rem;
+  font-size: 1.5rem;
 }
 
 .veredito h3 {
@@ -311,6 +319,7 @@ button:disabled {
   font-size: 1.125rem;
   color: var(--cor-veredito, var(--cor-neutro));
   background: var(--cor-veredito-fundo, var(--cor-neutro-fundo));
+  border: 1px solid var(--cor-veredito, var(--cor-neutro));
   border-radius: var(--raio);
 }
 
@@ -345,7 +354,7 @@ button:disabled {
     padding-top: var(--espaco-8);
   }
 
-  .cabecalho h1 {
+  .pagina h1 {
     font-size: 3.25rem;
   }
 }
@@ -463,11 +472,11 @@ button:disabled {
 }
 
 .vazio {
-  padding: var(--espaco-6) var(--espaco-4);
+  padding: var(--espaco-8) var(--espaco-4);
   text-align: center;
   background: var(--cor-superficie);
   border: 1px dashed var(--cor-borda);
-  border-radius: var(--raio);
+  border-radius: var(--raio-painel);
 }
 
 .vazio p {
@@ -485,28 +494,40 @@ button:disabled {
 
 .historico__item {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: var(--espaco-1) var(--espaco-3);
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--espaco-2) var(--espaco-3);
   padding: var(--espaco-3) var(--espaco-4);
   background: var(--cor-superficie);
-  border: 1px solid var(--cor-borda);
-  border-left: 6px solid var(--cor-veredito, var(--cor-neutro));
+  border: 1px solid var(--cor-borda-suave);
   border-radius: var(--raio);
+}
+
+.historico__item:hover,
+.historico__item:focus-within {
+  border-color: var(--cor-borda);
 }
 
 .historico__link {
   grid-column: 1 / -1;
   font-weight: 600;
-  color: var(--cor-acao);
+  color: var(--cor-link);
   overflow-wrap: anywhere;
 }
 
 .historico__selo {
-  font-weight: 600;
+  justify-self: start;
+  padding: 0.125rem var(--espaco-3);
+  font-size: 0.875rem;
+  font-weight: 700;
   color: var(--cor-veredito, var(--cor-neutro));
+  background: var(--cor-veredito-fundo, var(--cor-neutro-fundo));
+  border: 1px solid var(--cor-veredito, var(--cor-neutro));
+  border-radius: 999px;
 }
 
 .historico__data {
+  justify-self: end;
   font-size: 0.875rem;
   color: var(--cor-texto-suave);
   font-variant-numeric: tabular-nums;
@@ -519,7 +540,7 @@ button:disabled {
 
 .voltar a,
 .passo__argumentos summary {
-  color: var(--cor-acao);
+  color: var(--cor-link);
 }
 
 section > h2 {
@@ -533,7 +554,7 @@ section > h2 {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   background: var(--cor-superficie);
-  border: 1px solid var(--cor-borda);
+  border: 1px solid var(--cor-borda-suave);
   border-radius: var(--raio);
 }
 
@@ -554,7 +575,7 @@ section > h2 {
   position: relative;
   margin: 0;
   padding: 0 0 var(--espaco-4) var(--espaco-8);
-  border-left: 2px solid var(--cor-borda);
+  border-left: 2px solid var(--cor-borda-suave);
   margin-left: var(--espaco-3);
   counter-increment: passo;
 }
@@ -572,8 +593,7 @@ section > h2 {
   place-items: center;
   width: 1.5rem;
   height: 1.5rem;
-  font-size: 0.875rem;
-  font-weight: 600;
+  font: 700 0.875rem var(--fonte-titulo);
   color: #fff;
   background: var(--cor-seguro);
   border-radius: 50%;
@@ -617,7 +637,7 @@ section > h2 {
 .acoes {
   margin-top: var(--espaco-8);
   padding-top: var(--espaco-4);
-  border-top: 1px solid var(--cor-borda);
+  border-top: 1px solid var(--cor-borda-suave);
 }
 
 .botao-secundario {
