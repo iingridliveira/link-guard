@@ -13,13 +13,24 @@ import { AVISO_PADRAO, dominioRegistravel, marcaDoCatalogo } from "../mural-cont
 /** Quanto tempo a prévia vale para ser confirmada. */
 export const PRAZO_PROPOSTA_MS = 15 * 60 * 1000;
 export const CONFIANCA_MINIMA = 0.8;
+export const TETO_DIARIO_MURAL = 200;
+export const LIMITE_LEITURA_POR_IP_MIN = 60;
+export const CACHE_MURAL_TTL_MS = 30_000;
+export const LOTE_LIMPEZA_OPORTUNISTA = 20;
 
 export interface DepsMural {
   repo: Repositorio;
   mural: RepositorioMural;
   /** Gravações por minuto por IP (o mural tem contadores próprios: não consome o limite das análises). */
   limitePorIpMin?: number;
+  /** Teto diário persistido de publicações no mural. */
+  tetoDiario?: number;
   limitador?: Limitador;
+  /** Leituras anônimas por minuto por IP em GET /api/mural, separado das escritas. */
+  limiteLeituraPorIpMin?: number;
+  limitadorLeitura?: Limitador;
+  /** TTL do cache em memória de GET /api/mural (ms). */
+  cacheTtlMs?: number;
   /** Relógio injetável (ms desde a época). */
   agora?: () => number;
 }
@@ -46,12 +57,26 @@ function publico(p: PublicacaoPublica) {
 export function registrarRotasMural(app: FastifyInstance, deps: DepsMural): void {
   const { repo, mural } = deps;
   const agoraFn = deps.agora ?? Date.now;
+  const cacheTtlMs = Math.max(0, deps.cacheTtlMs ?? CACHE_MURAL_TTL_MS);
+  let cacheLeitura: { itens: ReturnType<typeof publico>[]; expiraEm: number } | null = null;
+
   const limitador =
     deps.limitador ??
     criarLimitador({
       limitePorIpMin: deps.limitePorIpMin ?? 20,
+      tetoDiario: deps.tetoDiario ?? TETO_DIARIO_MURAL,
+      contarDoDia: (desde) => comBanco(() => mural.contarPublicacoesDesde(desde)),
+      agora: agoraFn,
+    });
+
+  const limitadorLeitura =
+    deps.limitadorLeitura ??
+    criarLimitador({
+      limitePorClienteMin: Number.MAX_SAFE_INTEGER,
+      limitePorIpMin: deps.limiteLeituraPorIpMin ?? LIMITE_LEITURA_POR_IP_MIN,
       tetoDiario: Number.MAX_SAFE_INTEGER,
       contarDoDia: async () => 0,
+      agora: agoraFn,
     });
 
   // MU-01: prévia privada. Nada vai para o mural aqui (MU-02).
@@ -78,7 +103,7 @@ export function registrarRotasMural(app: FastifyInstance, deps: DepsMural): void
       // Conteúdo 100% derivado: aviso fixo + domínio registrável + marca do catálogo. Nenhum texto da
       // análise, do agente ou do usuário entra aqui, e nenhuma chamada extra ao LLM é feita.
       const resultado = await comBanco(async () => {
-        await mural.apagarPropostasExpiradas(agora); // cleanup oportunista e limitado
+        await mural.apagarPropostasExpiradas(agora, LOTE_LIMPEZA_OPORTUNISTA);
         return mural.proporPublicacao({
           clienteId,
           analiseId: analise.id,
@@ -124,6 +149,7 @@ export function registrarRotasMural(app: FastifyInstance, deps: DepsMural): void
         if (r.erro === "conteudo_invalido") throw new ErroApi(409, "PROPOSTA_INVALIDA");
         throw new ErroApi(404, "NAO_ENCONTRADA"); // inexistente, expirada ou de outro cliente
       }
+      cacheLeitura = null;
       return reply.code(201).send(publico(r.publicacao));
     } finally {
       liberar();
@@ -131,8 +157,23 @@ export function registrarRotasMural(app: FastifyInstance, deps: DepsMural): void
   });
 
   // MU-04: pública (o hook de X-Cliente-Id dispensa só este método + padrão de rota).
-  app.get("/api/mural", async () => {
-    const itens = await comBanco(() => mural.listarPublicas(LIMITE_MURAL));
-    return { itens: itens.map(publico) };
+  // Rate limit de leitura por IP separado das escritas + cache curto invalidado após publicação.
+  app.get("/api/mural", async (req, reply) => {
+    const liberar = await limitadorLeitura.verificar("anon", req.ip);
+    try {
+      const maxAge = Math.floor(cacheTtlMs / 1000);
+      reply.header("Cache-Control", maxAge > 0 ? `public, max-age=${maxAge}` : "no-store");
+      const agora = agoraFn();
+      if (cacheLeitura !== null && cacheLeitura.expiraEm > agora) {
+        return { itens: cacheLeitura.itens };
+      }
+      const itens = (await comBanco(() => mural.listarPublicas(LIMITE_MURAL))).map(publico);
+      if (cacheTtlMs > 0) {
+        cacheLeitura = { itens, expiraEm: agora + cacheTtlMs };
+      }
+      return { itens };
+    } finally {
+      liberar();
+    }
   });
 }

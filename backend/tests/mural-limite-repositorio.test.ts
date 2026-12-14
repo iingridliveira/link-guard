@@ -106,4 +106,69 @@ describe("MU-03: limite do repositório", () => {
     if (!de_novo.ok) throw new Error("esperava proposta");
     expect((await mural().confirmarPublicacao(c, de_novo.proposta.id, AGORA)).ok).toBe(true);
   });
+
+  it.each([
+    "1234567.com.br",
+    "123-456-789-09.com.br",
+    "tel-11-91234-5678.com",
+    "meu.github.io",
+    "golpe.vercel.app",
+    "bit.ly",
+    "forms.gle",
+    "itau.com.br",
+    "pagseguro.uol.com.br",
+    "banco-falso.example",
+  ])(
+    "MU-03/MU-04: proposta com domínio fora da política defensiva é recusada: %s",
+    async (dominio) => {
+      const c = randomUUID();
+      const id = await analise(c);
+      expect(await mural().proporPublicacao({ ...nova(c, id, AVISO_PADRAO), dominio })).toEqual({
+        ok: false,
+        erro: "dados_invalidos",
+      });
+    },
+  );
+
+  it.each([
+    "123-456-789-09[.]com[.]br",
+    "meu[.]github[.]io",
+    "bit[.]ly",
+    "itau[.]com[.]br",
+    "pagseguro[.]uol[.]com[.]br",
+    "banco-falso[.]example",
+  ])(
+    "MU-03/MU-04: proposta histórica inválida no banco é recusada na confirmação e consumida: %s",
+    async (dominioDesarmado) => {
+      const c = randomUUID();
+      const id = await analise(c);
+      const [inserida] = await db
+        .insert(schema.propostasMural)
+        .values({
+          analiseId: id,
+          clienteId: c,
+          dominioDesarmado,
+          marca: null,
+          aviso: AVISO_PADRAO,
+          criadaEm: AGORA,
+          expiraEm: DEPOIS,
+        })
+        .returning({ id: schema.propostasMural.id });
+      if (!inserida) throw new Error("esperava proposta inserida");
+
+      const conf = await mural().confirmarPublicacao(c, inserida.id, AGORA);
+      expect(conf).toEqual({ ok: false, erro: "conteudo_invalido" });
+
+      const pubs = await db
+        .select()
+        .from(schema.publicacoesMural)
+        .where(eq(schema.publicacoesMural.analiseId, id));
+      expect(pubs).toHaveLength(0);
+      const props = await db
+        .select()
+        .from(schema.propostasMural)
+        .where(eq(schema.propostasMural.id, inserida.id));
+      expect(props).toHaveLength(0);
+    },
+  );
 });

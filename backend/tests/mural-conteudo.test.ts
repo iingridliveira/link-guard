@@ -4,7 +4,9 @@ import {
   AVISO_PADRAO,
   AVISOS_FIXOS,
   NOMES_MARCAS,
+  PLATAFORMAS_NAO_PUBLICAVEIS,
   contemDadosPessoais,
+  dominioPermitidoNoMural,
   dominioRegistravel,
   marcaDoCatalogo,
 } from "../src/mural-conteudo.js";
@@ -15,7 +17,8 @@ describe("MU-04: domínio registrável", () => {
       "banco-falso.com.br",
     );
     expect(dominioRegistravel("http://WWW.Banco-Falso.TOP./")).toBe("banco-falso.top");
-    expect(dominioRegistravel("https://meu.github.io/x")).toBe("meu.github.io");
+    expect(dominioRegistravel("https://golpe51.com.br/x")).toBe("golpe51.com.br");
+    expect(dominioRegistravel("https://banco-2026.com.br/x")).toBe("banco-2026.com.br");
   });
 
   it.each([
@@ -39,10 +42,58 @@ describe("MU-04: domínio registrável", () => {
     expect(dominioRegistravel(entrada)).toBeNull();
   });
 
-  it("MU-04: recusa domínio oficial de marca do catálogo (não difamar o site verdadeiro)", () => {
-    const oficial = MARCAS[0]?.dominios[0] ?? "";
-    expect(oficial).not.toBe("");
-    expect(dominioRegistravel(`https://www.${oficial}/`)).toBeNull();
+  it.each([
+    "https://1234567.com.br/",
+    "https://cpf12345678909.com/",
+    "https://123-456-789-09.com.br/login",
+    "https://tel-11-91234-5678.com/",
+    "https://suporte-91234-5678.com.br/",
+  ])("MU-03: recusa domínio com sequência longa de dígitos (inclusive com hífens): %s", (url) => {
+    expect(dominioRegistravel(url)).toBeNull();
+  });
+
+  it.each([
+    "https://meu.github.io/x",
+    "https://golpe.netlify.app/login",
+    "https://golpe.vercel.app/",
+    "https://golpe.pages.dev/",
+    "https://golpe.blogspot.com/",
+    "https://golpe.herokuapp.com/",
+    "https://golpe.web.app/",
+    "https://golpe.firebaseapp.com/",
+  ])("MU-03/MU-04: recusa sufixo privado da PSL: %s", (url) => {
+    expect(dominioRegistravel(url)).toBeNull();
+  });
+
+  it("MU-04: recusa todos os domínios oficiais do catálogo, inclusive multinível (original e reduzido)", () => {
+    const todosOficiais = MARCAS.flatMap((m) => m.dominios);
+    expect(todosOficiais.length).toBeGreaterThan(0);
+    expect(todosOficiais).toContain("pagseguro.uol.com.br");
+    for (const oficial of todosOficiais) {
+      expect(dominioRegistravel(`https://${oficial}/`), oficial).toBeNull();
+      expect(dominioRegistravel(`https://www.${oficial}/login`), `www.${oficial}`).toBeNull();
+      expect(dominioRegistravel(`https://sub.${oficial}/`), `sub.${oficial}`).toBeNull();
+      expect(dominioPermitidoNoMural(oficial), `politica:${oficial}`).toBe(false);
+    }
+  });
+
+  it("MU-04: recusa plataformas de hospedagem compartilhada e encurtadores conhecidos", () => {
+    expect(PLATAFORMAS_NAO_PUBLICAVEIS.size).toBeGreaterThan(0);
+    for (const plataforma of PLATAFORMAS_NAO_PUBLICAVEIS) {
+      expect(dominioRegistravel(`https://${plataforma}/golpe`), plataforma).toBeNull();
+      expect(dominioRegistravel(`https://sub.${plataforma}/x`), `sub.${plataforma}`).toBeNull();
+      expect(dominioPermitidoNoMural(plataforma), `politica:${plataforma}`).toBe(false);
+    }
+  });
+
+  it("MU-03/MU-04: dominioPermitidoNoMural valida host registrável contra a mesma política defensiva", () => {
+    expect(dominioPermitidoNoMural("banco-falso.com.br")).toBe(true);
+    expect(dominioPermitidoNoMural("sub.banco-falso.com.br")).toBe(false);
+    expect(dominioPermitidoNoMural("meu.github.io")).toBe(false);
+    expect(dominioPermitidoNoMural("123-456-789-09.com.br")).toBe(false);
+    expect(dominioPermitidoNoMural("banco-falso.example")).toBe(false);
+    expect(dominioPermitidoNoMural("bit.ly")).toBe(false);
+    expect(dominioPermitidoNoMural("pagseguro.uol.com.br")).toBe(false);
   });
 });
 

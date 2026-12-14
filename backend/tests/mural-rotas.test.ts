@@ -3,7 +3,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MARCAS } from "@link-guard/analyzer";
 import { buildApp } from "../src/app.js";
 import { carregarConfig } from "../src/config.js";
@@ -22,6 +22,10 @@ beforeAll(async () => {
   db = drizzle(pg, { schema });
   await migrate(db, { migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)) });
   repo = criarRepositorio(db);
+});
+beforeEach(async () => {
+  await db.delete(schema.propostasMural);
+  await db.delete(schema.publicacoesMural);
 });
 afterAll(async () => {
   await pg.close();
@@ -68,13 +72,23 @@ async function novaAnalise(
 }
 
 async function criar(
-  opcoes: { habilitado?: boolean; agora?: () => number; limitePorIpMin?: number } = {},
+  opcoes: {
+    habilitado?: boolean;
+    agora?: () => number;
+    limitePorIpMin?: number;
+    limiteLeituraPorIpMin?: number;
+    tetoDiario?: number;
+    cacheTtlMs?: number;
+    mural?: ReturnType<typeof criarRepositorioMural>;
+  } = {},
 ) {
   const config = carregarConfig(opcoes.habilitado === false ? {} : { MURAL_HABILITADO: "true" });
-  const mural = criarRepositorioMural(db, {
-    marcasPermitidas: NOMES_MARCAS,
-    avisosPermitidos: AVISOS_FIXOS,
-  });
+  const mural =
+    opcoes.mural ??
+    criarRepositorioMural(db, {
+      marcasPermitidas: NOMES_MARCAS,
+      avisosPermitidos: AVISOS_FIXOS,
+    });
   return buildApp({
     config,
     logger: false,
@@ -87,6 +101,9 @@ async function criar(
         mural,
         agora: opcoes.agora,
         limitePorIpMin: opcoes.limitePorIpMin,
+        limiteLeituraPorIpMin: opcoes.limiteLeituraPorIpMin,
+        tetoDiario: opcoes.tetoDiario,
+        cacheTtlMs: opcoes.cacheTtlMs,
       }),
   });
 }
@@ -208,7 +225,7 @@ describe("MU-01: proposta", () => {
     }
   });
 
-  it("MU-01: URL local, IP ou sem domínio registrável não gera proposta", async () => {
+  it("MU-01: URL local, IP, domínio oficial, plataforma/encurtador, PSL privada ou dígitos longos não gera proposta", async () => {
     const app = await criar();
     const cliente = randomUUID();
     for (const url of [
@@ -216,10 +233,15 @@ describe("MU-01: proposta", () => {
       "http://localhost/x",
       "https://com.br/",
       "http://a.local/",
+      "https://123-456-789-09.com.br/login",
+      "https://meu.github.io/x",
+      "https://pagseguro.uol.com.br/login",
+      "https://bit.ly/golpe",
     ]) {
       const id = await novaAnalise(cliente, { url });
       const r = await propor(app, cliente, { analise_id: id });
       expect(r.statusCode, url).toBe(422);
+      expect(r.json().erro.codigo, url).toBe("ANALISE_NAO_ELEGIVEL");
     }
   });
 
@@ -427,5 +449,129 @@ describe("MU-02/MU-03/MU-04: publicação e listagem", () => {
     const datas = itens.map((i) => String(i.publicada_em));
     expect([...datas].sort().reverse()).toEqual(datas);
     expect(Object.keys(r.json())).toEqual(["itens"]);
+  });
+
+  it("MU-03: confirmar proposta histórica inválida no banco retorna 409 PROPOSTA_INVALIDA", async () => {
+    const app = await criar();
+    const dono = randomUUID();
+    const id = await novaAnalise(dono);
+    const [inserida] = await db
+      .insert(schema.propostasMural)
+      .values({
+        analiseId: id,
+        clienteId: dono,
+        dominioDesarmado: "meu[.]github[.]io",
+        marca: null,
+        aviso: AVISO_PADRAO,
+        criadaEm: new Date(Date.now() - 1000),
+        expiraEm: new Date(Date.now() + 60_000),
+      })
+      .returning({ id: schema.propostasMural.id });
+    if (!inserida) throw new Error("esperava proposta");
+
+    const r = await publicar(app, dono, { proposta_id: inserida.id, confirmado: true });
+    expect(r.statusCode).toBe(409);
+    expect(r.json().erro.codigo).toBe("PROPOSTA_INVALIDA");
+  });
+
+  it("MU-02: segundo cliente tentando publicar o mesmo domínio recebe 409 JA_PUBLICADA", async () => {
+    const app = await criar();
+    const c1 = randomUUID();
+    const c2 = randomUUID();
+    const url = "https://mesmo-golpe.com.br/login";
+    const id1 = await novaAnalise(c1, { url });
+    const id2 = await novaAnalise(c2, { url });
+
+    const p1 = (await propor(app, c1, { analise_id: id1 })).json();
+    const p2 = (await propor(app, c2, { analise_id: id2 })).json();
+
+    const [r1, r2] = await Promise.all([
+      publicar(app, c1, { proposta_id: p1.proposta_id, confirmado: true }),
+      publicar(app, c2, { proposta_id: p2.proposta_id, confirmado: true }),
+    ]);
+    const codigos = [r1.statusCode, r2.statusCode].sort();
+    expect(codigos).toEqual([201, 409]);
+    const conflito = r1.statusCode === 409 ? r1 : r2;
+    expect(conflito.json().erro.codigo).toBe("JA_PUBLICADA");
+
+    // nova tentativa de proposta para o mesmo domínio também devolve 409 JA_PUBLICADA
+    const c3 = randomUUID();
+    const id3 = await novaAnalise(c3, { url });
+    const p3 = await propor(app, c3, { analise_id: id3 });
+    expect(p3.statusCode).toBe(409);
+    expect(p3.json().erro.codigo).toBe("JA_PUBLICADA");
+  });
+
+  it("MU-02: teto diário persistido bloqueia novas escritas com 429 sem afetar leitura", async () => {
+    const app = await criar({ tetoDiario: 1 });
+    const c1 = randomUUID();
+    const id1 = await novaAnalise(c1, { url: "https://golpe-teto-1.com.br/x" });
+    const p1 = (await propor(app, c1, { analise_id: id1 })).json();
+    expect(
+      (await publicar(app, c1, { proposta_id: p1.proposta_id, confirmado: true })).statusCode,
+    ).toBe(201);
+
+    const c2 = randomUUID();
+    const id2 = await novaAnalise(c2, { url: "https://golpe-teto-2.com.br/x" });
+    const r = await propor(app, c2, { analise_id: id2 });
+    expect(r.statusCode).toBe(429);
+    expect(r.json().erro.codigo).toBe("LIMITE_EXCEDIDO");
+    expect(r.headers["retry-after"]).toBeDefined();
+    expect((await listar(app)).statusCode).toBe(200);
+  });
+
+  it("MU-04: GET /api/mural tem rate limit próprio por IP separado das escritas", async () => {
+    const app = await criar({ limiteLeituraPorIpMin: 2, limitePorIpMin: 10 });
+    expect((await listar(app)).statusCode).toBe(200);
+    expect((await listar(app)).statusCode).toBe(200);
+    const terceira = await listar(app);
+    expect(terceira.statusCode).toBe(429);
+    expect(terceira.json().erro.codigo).toBe("LIMITE_EXCEDIDO");
+    expect(terceira.headers["retry-after"]).toBeDefined();
+
+    // limite de leitura não bloqueia escrita
+    const cliente = randomUUID();
+    const id = await novaAnalise(cliente, { url: "https://escrita-livre.com.br/x" });
+    expect((await propor(app, cliente, { analise_id: id })).statusCode).toBe(201);
+  });
+
+  it("MU-04: GET /api/mural usa cache curto com Cache-Control e invalida após publicação", async () => {
+    let agora = Date.now();
+    const mural = criarRepositorioMural(db, {
+      marcasPermitidas: NOMES_MARCAS,
+      avisosPermitidos: AVISOS_FIXOS,
+    });
+    const spyListar = vi.spyOn(mural, "listarPublicas");
+    const app = await criar({ agora: () => agora, mural, cacheTtlMs: 30_000 });
+
+    const r1 = await listar(app);
+    expect(r1.statusCode).toBe(200);
+    expect(r1.headers["cache-control"]).toBe("public, max-age=30");
+    expect(spyListar).toHaveBeenCalledTimes(1);
+
+    // segunda leitura dentro do TTL usa cache sem ir ao banco
+    agora += 10_000;
+    const r2 = await listar(app);
+    expect(r2.statusCode).toBe(200);
+    expect(spyListar).toHaveBeenCalledTimes(1);
+
+    // nova publicação invalida o cache imediatamente
+    const cliente = randomUUID();
+    const id = await novaAnalise(cliente, { url: "https://novo-cache.com.br/x" });
+    const prop = (await propor(app, cliente, { analise_id: id })).json();
+    expect(
+      (await publicar(app, cliente, { proposta_id: prop.proposta_id, confirmado: true }))
+        .statusCode,
+    ).toBe(201);
+
+    const r3 = await listar(app);
+    expect(r3.statusCode).toBe(200);
+    expect(spyListar).toHaveBeenCalledTimes(2);
+    expect(r3.json().itens).toHaveLength(1);
+
+    // expirando o TTL, consulta o banco novamente
+    agora += 31_000;
+    await listar(app);
+    expect(spyListar).toHaveBeenCalledTimes(3);
   });
 });

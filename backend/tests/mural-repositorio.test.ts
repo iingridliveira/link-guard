@@ -53,6 +53,13 @@ async function novaAnalise(cliente: string): Promise<string> {
   return a.id;
 }
 
+let seqDominio = 0;
+
+function proximoDominio(): string {
+  seqDominio += 1;
+  return `banco-falso-${seqDominio}.com.br`;
+}
+
 function dados(
   cliente: string,
   analiseId: string,
@@ -61,7 +68,7 @@ function dados(
   return {
     clienteId: cliente,
     analiseId,
-    dominio: "banco-falso.example",
+    dominio: proximoDominio(),
     marca: "Banco X",
     aviso: "Golpe que imita o Banco X.",
     agora: AGORA,
@@ -162,7 +169,9 @@ describe("MU-02/MU-04: confirmaÃ§Ã£o consome a proposta e publica", () => {
   it("MU-04: confirma, consome a proposta e expÃµe sÃ³ o DTO pÃºblico desarmado", async () => {
     const cliente = randomUUID();
     const analiseId = await novaAnalise(cliente);
-    const p = await mural.proporPublicacao(dados(cliente, analiseId));
+    const p = await mural.proporPublicacao(
+      dados(cliente, analiseId, { dominio: "banco-falso-dto.com.br" }),
+    );
     if (!p.ok) throw new Error("proposta");
     const c = await mural.confirmarPublicacao(cliente, p.proposta.id, AGORA);
     expect(c.ok).toBe(true);
@@ -174,7 +183,7 @@ describe("MU-02/MU-04: confirmaÃ§Ã£o consome a proposta e publica", () => {
       "marca",
       "publicada_em",
     ]);
-    expect(c.publicacao.dominio).toBe("banco-falso[.]example");
+    expect(c.publicacao.dominio).toBe("banco-falso-dto[.]com[.]br");
     expect(c.publicacao.marca).toBe("Banco X");
     expect(await db.select().from(schema.propostasMural)).not.toContainEqual(
       expect.objectContaining({ id: p.proposta.id }),
@@ -254,12 +263,51 @@ describe("MU-02/MU-04: confirmaÃ§Ã£o consome a proposta e publica", () => {
     await expect(
       db.insert(schema.publicacoesMural).values({
         analiseId,
-        dominioDesarmado: "x[.]example",
+        dominioDesarmado: "x-dup-analise[.]com[.]br",
         aviso: "dup",
         publicadaEm: AGORA,
       }),
     ).rejects.toThrow();
     expect(await mural.proporPublicacao(dados(cliente, analiseId))).toEqual({
+      ok: false,
+      erro: "ja_publicada",
+    });
+  });
+
+  it("MU-02: banco impede duas publicações do mesmo domínio (deduplicação atômica) e rejeita nova proposta", async () => {
+    const clienteA = randomUUID();
+    const clienteB = randomUUID();
+    const a1 = await novaAnalise(clienteA);
+    const a2 = await novaAnalise(clienteB);
+    const a3 = await novaAnalise(clienteB);
+    const dominio = "golpe-duplicado.com.br";
+
+    // duas propostas criadas antes de qualquer publicação (corrida concorrente)
+    const p1 = await mural.proporPublicacao(dados(clienteA, a1, { dominio }));
+    const p2 = await mural.proporPublicacao(dados(clienteB, a2, { dominio }));
+    if (!p1.ok || !p2.ok) throw new Error("propostas");
+
+    const [c1, c2] = await Promise.all([
+      mural.confirmarPublicacao(clienteA, p1.proposta.id, AGORA),
+      mural.confirmarPublicacao(clienteB, p2.proposta.id, AGORA),
+    ]);
+    const okCount = [c1, c2].filter((r) => r.ok).length;
+    const dupCount = [c1, c2].filter((r) => !r.ok && r.erro === "ja_publicada").length;
+    expect(okCount).toBe(1);
+    expect(dupCount).toBe(1);
+
+    // constraint/índice único no banco impede contorno direto
+    await expect(
+      db.insert(schema.publicacoesMural).values({
+        analiseId: a3,
+        dominioDesarmado: "golpe-duplicado[.]com[.]br",
+        aviso: "dup direto",
+        publicadaEm: AGORA,
+      }),
+    ).rejects.toThrow();
+
+    // nova proposta para o mesmo domínio já publicado falha com ja_publicada
+    expect(await mural.proporPublicacao(dados(clienteB, a3, { dominio }))).toEqual({
       ok: false,
       erro: "ja_publicada",
     });
@@ -271,9 +319,12 @@ describe("MU-02/MU-04: confirmaÃ§Ã£o consome a proposta e publica", () => {
     const p = await mural.proporPublicacao(dados(cliente, analiseId));
     if (!p.ok) throw new Error("proposta");
     // publicaÃ§Ã£o inserida por outro caminho enquanto a proposta continua pendente
-    await db
-      .insert(schema.publicacoesMural)
-      .values({ analiseId, dominioDesarmado: "x[.]example", aviso: "outra", publicadaEm: AGORA });
+    await db.insert(schema.publicacoesMural).values({
+      analiseId,
+      dominioDesarmado: "x-corrida[.]com[.]br",
+      aviso: "outra",
+      publicadaEm: AGORA,
+    });
     expect(await mural.confirmarPublicacao(cliente, p.proposta.id, AGORA)).toEqual({
       ok: false,
       erro: "ja_publicada",
@@ -324,6 +375,24 @@ describe("MU-02/MU-04: confirmaÃ§Ã£o consome a proposta e publica", () => {
     const lista = await mural.listarPublicas(2);
     expect(lista.map((l) => l.id)).toEqual([ids[2], ids[1]]);
   });
+
+  it("MU-04: contarPublicacoesDesde conta apenas publicações a partir do instante dado", async () => {
+    const antes = new Date("2026-12-14T23:59:59Z");
+    const marco = new Date("2026-12-15T00:00:00Z");
+    const cliente = randomUUID();
+    const a1 = await novaAnalise(cliente);
+    const a2 = await novaAnalise(cliente);
+    const p1 = await mural.proporPublicacao(
+      dados(cliente, a1, { agora: antes, expiraEm: new Date("2026-12-15T01:00:00Z") }),
+    );
+    const p2 = await mural.proporPublicacao(
+      dados(cliente, a2, { agora: marco, expiraEm: new Date("2026-12-15T02:00:00Z") }),
+    );
+    if (!p1.ok || !p2.ok) throw new Error("propostas");
+    expect((await mural.confirmarPublicacao(cliente, p1.proposta.id, antes)).ok).toBe(true);
+    expect((await mural.confirmarPublicacao(cliente, p2.proposta.id, marco)).ok).toBe(true);
+    expect(await mural.contarPublicacoesDesde(marco)).toBe(1);
+  });
 });
 
 describe("retenÃ§Ã£o das propostas", () => {
@@ -344,5 +413,32 @@ describe("retenÃ§Ã£o das propostas", () => {
     const restantes = await db.select().from(schema.propostasMural);
     expect(restantes.some((r) => r.id === velha.proposta.id)).toBe(false);
     expect(restantes.some((r) => r.id === viva.proposta.id)).toBe(true);
+  });
+
+  it("MU-02: apaga propostas expiradas em lote limitado", async () => {
+    await db.delete(schema.propostasMural);
+    const cliente = randomUUID();
+    for (let i = 0; i < 4; i++) {
+      const a = await novaAnalise(cliente);
+      const r = await mural.proporPublicacao(
+        dados(cliente, a, {
+          agora: new Date("2026-12-14T10:00:00Z"),
+          expiraEm: new Date(`2026-12-14T11:0${i}:00Z`),
+        }),
+      );
+      expect(r.ok).toBe(true);
+    }
+    const vivaAnalise = await novaAnalise(cliente);
+    const viva = await mural.proporPublicacao(dados(cliente, vivaAnalise));
+    if (!viva.ok) throw new Error("proposta viva");
+
+    const primeiroLote = await mural.apagarPropostasExpiradas(AGORA, 2);
+    expect(primeiroLote).toBe(2);
+    expect(await db.select().from(schema.propostasMural)).toHaveLength(3); // 2 expiradas + 1 viva
+
+    const segundoLote = await mural.apagarPropostasExpiradas(AGORA, 10);
+    expect(segundoLote).toBe(2);
+    const restantes = await db.select().from(schema.propostasMural);
+    expect(restantes.map((r) => r.id)).toEqual([viva.proposta.id]);
   });
 });

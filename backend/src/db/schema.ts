@@ -96,6 +96,7 @@ export const publicacoesMural = pgTable(
   },
   (t) => [
     uniqueIndex("publicacoes_mural_analise_uq").on(t.analiseId),
+    uniqueIndex("publicacoes_mural_dominio_uq").on(t.dominioDesarmado),
     index("publicacoes_mural_publicada_idx").on(t.publicadaEm),
     check(
       "publicacoes_mural_dominio_ck",

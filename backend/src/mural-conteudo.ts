@@ -18,7 +18,51 @@ const DOMINIOS_OFICIAIS: readonly string[] = MARCAS.flatMap((m) =>
   m.dominios.map((d) => d.toLowerCase()),
 );
 
+/**
+ * Encurtadores e plataformas multi-tenant conhecidas fora dos sufixos privados da PSL.
+ * Lista intencionalmente pequena e explícita: evita atribuir golpe à plataforma inteira,
+ * mas não promete cobrir todos os serviços de hospedagem compartilhada existentes.
+ */
+export const PLATAFORMAS_NAO_PUBLICAVEIS: ReadonlySet<string> = new Set([
+  // encurtadores
+  "bit.ly",
+  "tinyurl.com",
+  "t.co",
+  "cutt.ly",
+  "is.gd",
+  "rb.gy",
+  "shorturl.at",
+  "rebrand.ly",
+  "encurtador.com.br",
+  "goo.gl",
+  "ow.ly",
+  "tiny.cc",
+  // formulários, mensageria, páginas/links e compartilhamento multi-tenant
+  "forms.gle",
+  "t.me",
+  "linktr.ee",
+  "beacons.ai",
+  "canva.site",
+  "notion.site",
+  "typeform.com",
+  "jotform.com",
+  "dropbox.com",
+  "wetransfer.com",
+  "mega.nz",
+  "mediafire.com",
+  "pastebin.com",
+]);
+
 const HOST = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+const DIGITOS_LONGOS_NO_ROTULO = /\d(?:-*\d){6,}/;
+
+function ehDominioOficial(host: string): boolean {
+  return DOMINIOS_OFICIAIS.some((o) => host === o || host.endsWith(`.${o}`));
+}
+
+function rotuloComDigitosLongos(host: string): boolean {
+  return host.split(".").some((rotulo) => DIGITOS_LONGOS_NO_ROTULO.test(rotulo));
+}
 
 /** Marca exibida: só o nome exato do catálogo; qualquer outra coisa vira null. */
 export function marcaDoCatalogo(marca: string | null): string | null {
@@ -26,9 +70,30 @@ export function marcaDoCatalogo(marca: string | null): string | null {
 }
 
 /**
+ * Política defensiva para um host já reduzido (usada na geração da prévia e revalidada no repositório):
+ * exige eTLD+1 ICANN (recusa sufixos privados da PSL), bloqueia rótulos com 7+ dígitos (inclusive
+ * com hífens), domínios oficiais do catálogo e plataformas/encurtadores conhecidos.
+ */
+export function dominioPermitidoNoMural(host: string): boolean {
+  const normalizado = host.trim().toLowerCase().replace(/\.$/, "");
+  if (normalizado.length === 0 || normalizado.length > 253 || !HOST.test(normalizado)) {
+    return false;
+  }
+  if (ehDominioOficial(normalizado)) return false;
+  const r = parse(normalizado, { allowPrivateDomains: true });
+  if (r.isIp || !r.domain || !r.publicSuffix) return false;
+  if (r.isPrivate || !r.isIcann) return false;
+  if (r.domain !== normalizado) return false;
+  if (rotuloComDigitosLongos(normalizado)) return false;
+  if (PLATAFORMAS_NAO_PUBLICAVEIS.has(normalizado)) return false;
+  return true;
+}
+
+/**
  * Domínio registrável (eTLD+1) de uma URL http(s), em minúsculas e sem ponto final.
- * Devolve null para IP, localhost, sufixo sem domínio, sufixo desconhecido/local (.local, .lan, .example),
- * esquema que não seja http(s) e para domínios oficiais de marcas do catálogo (não difamar o site verdadeiro).
+ * Devolve null para IP, localhost, sufixo sem domínio, sufixo privado da PSL ou desconhecido/local
+ * (.local, .lan, .example), esquema que não seja http(s), rótulo com sequência longa de dígitos,
+ * plataformas/encurtadores conhecidos e domínios oficiais (no host original e na forma reduzida).
  * Subdomínio, credenciais, porta, path e query nunca saem daqui.
  */
 export function dominioRegistravel(url: string): string | null {
@@ -41,12 +106,12 @@ export function dominioRegistravel(url: string): string | null {
   if (u.protocol !== "http:" && u.protocol !== "https:") return null;
   const host = u.hostname.toLowerCase().replace(/\.$/, "");
   if (host.length === 0 || host.startsWith("[")) return null; // IPv6
+  if (ehDominioOficial(host)) return null;
   const r = parse(host, { allowPrivateDomains: true });
   if (r.isIp || !r.domain || !r.publicSuffix) return null;
-  if (!r.isIcann && !r.isPrivate) return null;
+  if (r.isPrivate || !r.isIcann) return null;
   const dominio = r.domain;
-  if (dominio.length > 253 || !HOST.test(dominio)) return null;
-  if (DOMINIOS_OFICIAIS.some((o) => dominio === o || dominio.endsWith(`.${o}`))) return null;
+  if (!dominioPermitidoNoMural(dominio)) return null;
   return dominio;
 }
 

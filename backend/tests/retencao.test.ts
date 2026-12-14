@@ -89,6 +89,53 @@ describe("retenção do texto", () => {
     expect(r?.texto).toBe("olha https://x.example/a");
   });
 
+  it("MU-02: aplicarRetencao também apaga propostas expiradas do mural em lote limitado", async () => {
+    await db.delete(schema.propostasMural);
+    const repo = criarRepositorio(db);
+    const cliente = randomUUID();
+    const agora = Date.now();
+    const a1 = await repo.criar(cliente, nova());
+    const a2 = await repo.criar(cliente, nova());
+    const a3 = await repo.criar(cliente, nova());
+    await db.insert(schema.propostasMural).values([
+      {
+        analiseId: a1.id,
+        clienteId: cliente,
+        dominioDesarmado: "expirada-1[.]com[.]br",
+        marca: null,
+        aviso: "Aviso",
+        criadaEm: new Date(agora - 7200_000),
+        expiraEm: new Date(agora - 3600_000),
+      },
+      {
+        analiseId: a2.id,
+        clienteId: cliente,
+        dominioDesarmado: "expirada-2[.]com[.]br",
+        marca: null,
+        aviso: "Aviso",
+        criadaEm: new Date(agora - 7200_000),
+        expiraEm: new Date(agora - 1800_000),
+      },
+      {
+        analiseId: a3.id,
+        clienteId: cliente,
+        dominioDesarmado: "ativa[.]com[.]br",
+        marca: null,
+        aviso: "Aviso",
+        criadaEm: new Date(agora - 1000),
+        expiraEm: new Date(agora + 60_000),
+      },
+    ]);
+
+    await aplicarRetencao(db, { dias: 30, agora: () => agora, limitePropostasMural: 1 });
+    const aposPrimeiro = await db.select().from(schema.propostasMural);
+    expect(aposPrimeiro).toHaveLength(2);
+
+    await aplicarRetencao(db, { dias: 30, agora: () => agora, limitePropostasMural: 10 });
+    const aposSegundo = await db.select().from(schema.propostasMural);
+    expect(aposSegundo.map((p) => p.analiseId)).toEqual([a3.id]);
+  });
+
   it("API-11: relógio simulado — a mesma análise só perde o texto depois de passar o prazo", async () => {
     const repo = criarRepositorio(db);
     const cliente = randomUUID();

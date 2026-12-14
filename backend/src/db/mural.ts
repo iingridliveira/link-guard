@@ -1,13 +1,13 @@
-import { and, desc, eq, gt, lte } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, lte, or } from "drizzle-orm";
 import { analises, propostasMural, publicacoesMural } from "./schema.js";
 import type { Banco } from "./repositorio.js";
-import { contemDadosPessoais } from "../mural-conteudo.js";
+import { contemDadosPessoais, dominioPermitidoNoMural } from "../mural-conteudo.js";
 
 // S7a: só persistência. Sanitização do aviso, opt-in e rotas são do S7b.
 
 export const LIMITE_MURAL = 50;
 export const TAMANHO_MAXIMO_AVISO = 500;
-const HOST = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+export const LOTE_LIMPEZA_PROPOSTAS = 100;
 
 /** Dados públicos do mural (MU-04). Nunca inclui cliente, análise, URL completa ou logs. */
 export interface PublicacaoPublica {
@@ -53,11 +53,37 @@ export interface OpcoesMural {
   avisosPermitidos?: ReadonlySet<string>;
 }
 
-/** MU-04: troca cada ponto por `[.]`. Devolve null se não for um host simples. */
+/**
+ * MU-04: troca cada ponto por `[.]`. Devolve null se não for um domínio permitido no mural
+ * (formato, ICANN sem sufixo privado da PSL, sem dígitos longos, sem domínio oficial ou plataforma).
+ */
 export function desarmarDominio(dominio: string): string | null {
   const host = dominio.trim().toLowerCase();
-  if (host.length > 253 || !HOST.test(host)) return null;
+  if (!dominioPermitidoNoMural(host)) return null;
   return host.replaceAll(".", "[.]");
+}
+
+/**
+ * Remove propostas expiradas em lote limitado (para evitar DELETE ilimitado no banco).
+ * Usada tanto no cleanup oportunista quanto na rotina agendada de retenção.
+ */
+export async function apagarPropostasExpiradasEmLote(
+  db: Banco,
+  agora: Date,
+  limite = LOTE_LIMPEZA_PROPOSTAS,
+): Promise<number> {
+  const max = Math.max(1, Math.min(limite, LOTE_LIMPEZA_PROPOSTAS));
+  const expiradas = db
+    .select({ id: propostasMural.id })
+    .from(propostasMural)
+    .where(lte(propostasMural.expiraEm, agora))
+    .orderBy(asc(propostasMural.expiraEm))
+    .limit(max);
+  const removidas = await db
+    .delete(propostasMural)
+    .where(inArray(propostasMural.id, expiradas))
+    .returning({ id: propostasMural.id });
+  return removidas.length;
 }
 
 function paraPublica(l: typeof publicacoesMural.$inferSelect): PublicacaoPublica {
@@ -104,7 +130,13 @@ export function criarRepositorioMural(db: Banco, opcoes: OpcoesMural) {
         const [publicada] = await tx
           .select({ id: publicacoesMural.id })
           .from(publicacoesMural)
-          .where(eq(publicacoesMural.analiseId, nova.analiseId));
+          .where(
+            or(
+              eq(publicacoesMural.analiseId, nova.analiseId),
+              eq(publicacoesMural.dominioDesarmado, dominio),
+            ),
+          )
+          .limit(1);
         if (publicada) return { ok: false, erro: "ja_publicada" } as const;
 
         const valores = {
@@ -172,7 +204,7 @@ export function criarRepositorioMural(db: Banco, opcoes: OpcoesMural) {
             aviso: proposta.aviso,
             publicadaEm: agora,
           })
-          .onConflictDoNothing({ target: publicacoesMural.analiseId })
+          .onConflictDoNothing()
           .returning();
         if (!linha) return { ok: false, erro: "ja_publicada" } as const;
         return { ok: true, publicacao: paraPublica(linha) } as const;
@@ -195,13 +227,18 @@ export function criarRepositorioMural(db: Banco, opcoes: OpcoesMural) {
       return linhas.map((l) => paraPublica({ ...l, analiseId: null }));
     },
 
-    /** Retenção das propostas temporárias. Devolve quantas removeu. */
-    async apagarPropostasExpiradas(agora: Date): Promise<number> {
-      const removidas = await db
-        .delete(propostasMural)
-        .where(lte(propostasMural.expiraEm, agora))
-        .returning({ id: propostasMural.id });
-      return removidas.length;
+    /** Quantas publicações foram criadas no mural desde `desde` (para teto diário). */
+    async contarPublicacoesDesde(desde: Date): Promise<number> {
+      const [linha] = await db
+        .select({ total: count() })
+        .from(publicacoesMural)
+        .where(gte(publicacoesMural.publicadaEm, desde));
+      return Number(linha?.total ?? 0);
+    },
+
+    /** Retenção das propostas temporárias em lote limitado. Devolve quantas removeu. */
+    async apagarPropostasExpiradas(agora: Date, limite = LOTE_LIMPEZA_PROPOSTAS): Promise<number> {
+      return apagarPropostasExpiradasEmLote(db, agora, limite);
     },
   };
 }
