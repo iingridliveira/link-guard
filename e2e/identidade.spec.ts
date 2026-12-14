@@ -49,7 +49,8 @@ for (const [nome, viewport] of [
     }) => {
       await page.goto("/");
       await expect(page.getByLabel("Mensagem recebida")).toBeVisible();
-      expect(await quadroDaCena(page)).toEqual(INICIAL);
+      // A cena se recalcula quando a página termina de montar (CSS, fontes): espera assentar.
+      await expect.poll(() => quadroDaCena(page)).toEqual(INICIAL);
 
       const maximo = await page.evaluate(
         () => document.documentElement.scrollHeight - window.innerHeight,
@@ -92,4 +93,61 @@ test("I8a: Tab sai da barra direto para o formulário, sem passar pela cena", as
   await page.getByRole("link", { name: "Histórico" }).focus();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Detalhes de privacidade" })).toBeFocused();
+});
+
+// I8b: Histórico e Detalhe com a identidade, sem rolagem horizontal no celular mesmo com link comprido.
+test.describe("Histórico e Detalhe no celular (360 px)", () => {
+  test.use({ viewport: { width: 360, height: 740 } });
+
+  // Os mesmos textos de web/src/componentes/rotulos.ts (specs/api.md, "Tipos").
+  const ROTULOS = [
+    "Golpe",
+    "Suspeito",
+    "Parece seguro",
+    "Não deu para concluir",
+    "Pedido recusado",
+  ];
+
+  const LINK_COMPRIDO =
+    "https://atualizacao-cadastral-banco-seguro.example/regularize/conta/agora/" + "a".repeat(120);
+
+  async function semRolagemHorizontal(page: Page) {
+    const larguras = await page.evaluate(() => ({
+      documento: document.documentElement.scrollWidth,
+      janela: window.innerWidth,
+    }));
+    expect(larguras.documento).toBeLessThanOrEqual(larguras.janela);
+  }
+
+  test("I8b: lista e detalhe cabem na tela, com o selo do veredito em texto", async ({ page }) => {
+    await page.goto("/#/");
+    await page.getByLabel("Mensagem recebida").fill(`Seu Pix foi bloqueado: ${LINK_COMPRIDO}`);
+    await page.getByRole("button", { name: "Analisar" }).click();
+    const resultado = page.getByRole("region", { name: "Resultado" });
+    await expect(resultado).toBeVisible();
+    await semRolagemHorizontal(page);
+    // O rótulo do veredito que a tela de análise mostrou (ex.: "Golpe", "Parece seguro").
+    const rotulo = (await resultado.locator(".veredito__selo strong").textContent())?.trim() ?? "";
+    expect(ROTULOS).toContain(rotulo);
+
+    await page.getByRole("link", { name: "Histórico" }).click();
+    const item = page.getByRole("listitem").filter({ hasText: LINK_COMPRIDO });
+    await expect(item).toBeVisible();
+    // O selo traz o rótulo em texto e, à parte, o ícone (decorativo): a cor nunca é o único sinal.
+    const selo = item.locator(".historico__selo");
+    await expect(selo).toContainText(rotulo);
+    const icone = selo.locator("[aria-hidden='true']");
+    await expect(icone).toBeVisible();
+    await expect(icone).not.toHaveText("");
+    await semRolagemHorizontal(page);
+
+    await item.getByRole("link").click();
+    await expect(page.getByRole("heading", { level: 1, name: "Detalhe da análise" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Resultado" })).toBeVisible();
+    await semRolagemHorizontal(page);
+
+    await page.getByRole("button", { name: "Apagar análise" }).click();
+    await expect(page.getByRole("button", { name: "Sim, apagar" })).toBeFocused();
+    await semRolagemHorizontal(page);
+  });
 });
