@@ -734,3 +734,76 @@ section > h2 {
   grid-column: 1 / -1;
   margin: 0;
 }
+
+/* Primeira tela (I8a): a análise vem primeiro; a cena é decorativa e fica ao lado no desktop, abaixo no celular. */
+.pagina--analisar {
+  max-width: 72rem;
+}
+
+.abertura {
+  display: grid;
+  gap: var(--espaco-8);
+}
+
+.abertura__ferramenta {
+  min-width: 0;
+  max-width: 42rem;
+}
+
+@media (min-width: 64rem) {
+  .abertura {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--espaco-12);
+  }
+
+  .cena {
+    position: sticky;
+    top: var(--espaco-6);
+  }
+}
+
+/* Cena de abertura: as variáveis vêm da posição da rolagem (CenaAbertura.tsx). */
+.cena {
+  --revelar: 0;
+  --tracado: 490;
+  --profundidade: 18px;
+  margin: 0;
+  overflow: hidden;
+  background: #1d1823;
+  border: 1px solid #544559;
+  border-radius: var(--raio-painel);
+  box-shadow: var(--sombra);
+}
+
+.cena svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.cena__cor {
+  opacity: var(--revelar);
+}
+
+.cena__traco {
+  opacity: calc(1 - var(--revelar));
+}
+
+.cena__placas {
+  transform: translateY(var(--profundidade));
+}
+
+.cena__fio {
+  stroke-dasharray: 760;
+  stroke-dashoffset: var(--tracado);
+}
+
+/* Sem JavaScript ou antes dele, quem prefere menos movimento já vê o quadro final. */
+@media (prefers-reduced-motion: reduce) {
+  .cena {
+    --revelar: 1;
+    --tracado: 0;
+    --profundidade: 0px;
+  }
+}

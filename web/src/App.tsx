@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ApiAnalises, ApiMural } from "./api/tipos";
 import { escolherApi, muralHabilitado as muralNoAmbiente } from "./api";
+import { CenaAbertura } from "./componentes/CenaAbertura";
 import { Marca } from "./componentes/Marca";
 import { TelaAnalise } from "./componentes/TelaAnalise";
 import { TelaDetalhe } from "./componentes/TelaDetalhe";
@@ -73,18 +74,22 @@ export function App({
         </div>
       </header>
 
-      <main ref={pagina} className="pagina">
+      <main ref={pagina} className={`pagina pagina--${rota.tela}`}>
         {rota.tela === "analisar" && (
-          <>
-            <header className="cabecalho">
-              <h1 tabIndex={-1}>Esse link é golpe?</h1>
-              <p className="subtitulo">
-                Cole a mensagem que você recebeu por WhatsApp, SMS ou e-mail. A gente analisa o link
-                e explica o resultado.
-              </p>
-            </header>
-            <TelaAnalise api={api} mural={mural} />
-          </>
+          <div className="abertura">
+            {/* I8a: a análise vem antes da cena no DOM e na leitura; a cena é só decorativa. */}
+            <div className="abertura__ferramenta">
+              <header className="cabecalho">
+                <h1 tabIndex={-1}>Esse link é golpe?</h1>
+                <p className="subtitulo">
+                  Cole a mensagem que você recebeu por WhatsApp, SMS ou e-mail. A gente analisa o
+                  link e explica o resultado.
+                </p>
+              </header>
+              <TelaAnalise api={api} mural={mural} />
+            </div>
+            <CenaAbertura />
+          </div>
         )}
         {rota.tela === "historico" && <TelaHistorico api={api} aviso={aviso} />}
         {rota.tela === "mural" && <TelaMural api={apiMural} />}
