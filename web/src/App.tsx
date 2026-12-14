@@ -1,19 +1,34 @@
 import { useEffect, useRef, useState } from "react";
-import type { ApiAnalises } from "./api/tipos";
-import { escolherApi } from "./api";
+import type { ApiAnalises, ApiMural } from "./api/tipos";
+import { escolherApi, muralHabilitado as muralNoAmbiente } from "./api";
 import { TelaAnalise } from "./componentes/TelaAnalise";
 import { TelaDetalhe } from "./componentes/TelaDetalhe";
 import { TelaHistorico } from "./componentes/TelaHistorico";
+import { TelaMural } from "./componentes/TelaMural";
 import { irPara, useRota, type Rota } from "./rota";
 
 const apiPadrao = escolherApi();
+const muralPadrao = muralNoAmbiente();
 
 function chaveDa(rota: Rota): string {
   return rota.tela === "detalhe" ? `detalhe:${rota.id}` : rota.tela;
 }
 
-export function App({ api = apiPadrao }: { api?: ApiAnalises }) {
-  const rota = useRota();
+export function App({
+  api = apiPadrao,
+  apiMural = apiPadrao,
+  muralHabilitado = muralPadrao,
+}: {
+  api?: ApiAnalises;
+  apiMural?: ApiMural;
+  /** I7: VITE_MURAL_HABILITADO=1. Desligado, o site não mostra o mural nem o botão de publicar. */
+  muralHabilitado?: boolean;
+}) {
+  const rotaPedida = useRota();
+  // Com o mural desligado, #/mural cai na tela inicial (o backend nem registra as rotas).
+  const rota: Rota =
+    rotaPedida.tela === "mural" && !muralHabilitado ? { tela: "analisar" } : rotaPedida;
+  const mural = muralHabilitado ? apiMural : undefined;
   const [aviso, setAviso] = useState<string | undefined>(undefined);
   const pagina = useRef<HTMLElement>(null);
   const primeiraTela = useRef(true);
@@ -42,6 +57,11 @@ export function App({ api = apiPadrao }: { api?: ApiAnalises }) {
         <a href="#/historico" aria-current={rota.tela === "historico" ? "page" : undefined}>
           Histórico
         </a>
+        {muralHabilitado && (
+          <a href="#/mural" aria-current={rota.tela === "mural" ? "page" : undefined}>
+            Mural de golpes
+          </a>
+        )}
       </nav>
 
       <main ref={pagina}>
@@ -54,15 +74,17 @@ export function App({ api = apiPadrao }: { api?: ApiAnalises }) {
                 e explica o resultado.
               </p>
             </header>
-            <TelaAnalise api={api} />
+            <TelaAnalise api={api} mural={mural} />
           </>
         )}
         {rota.tela === "historico" && <TelaHistorico api={api} aviso={aviso} />}
+        {rota.tela === "mural" && <TelaMural api={apiMural} />}
         {rota.tela === "detalhe" && (
           <TelaDetalhe
             key={rota.id}
             api={api}
             id={rota.id}
+            mural={mural}
             aoApagar={() => {
               setAviso("Análise apagada.");
               irPara("#/historico");
