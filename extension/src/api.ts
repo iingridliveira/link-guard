@@ -118,6 +118,9 @@ function lerRetryAfter(valor: string | null): number | null {
   return Number.isFinite(segundos) && segundos >= 0 ? Math.ceil(segundos) : null;
 }
 
+// A API corta a análise em 20 s (API-06); 25 s cobre a rede e o Render acordando sem deixar o popup preso.
+const TEMPO_LIMITE_MS = 25_000;
+
 export function criarClienteIa(
   baseUrl: string,
   opcoes: { fetchFn?: typeof fetch; obterClienteId: () => string | Promise<string> },
@@ -128,6 +131,9 @@ export function criarClienteIa(
   return {
     async analisarLink(url, signal) {
       const clienteId = await opcoes.obterClienteId();
+      const controle = new AbortController();
+      const timer = setTimeout(() => controle.abort(), TEMPO_LIMITE_MS);
+      signal?.addEventListener("abort", () => controle.abort(), { once: true });
       let resposta: Response;
       try {
         // API-05: o link vai como `texto`; não há rota nem campo próprio para a extensão.
@@ -138,14 +144,17 @@ export function criarClienteIa(
             "X-Cliente-Id": clienteId,
           },
           body: JSON.stringify({ texto: url }),
-          signal,
+          signal: controle.signal,
         });
       } catch (err) {
+        clearTimeout(timer);
         if (signal?.aborted) throw err;
+        // Falha de rede ou tempo-limite: a API nem respondeu (API-08).
         throw new ErroApi(0, "SEM_CONEXAO", MENSAGEM_SEM_CONEXAO);
       }
 
       const corpo: unknown = await resposta.json().catch(() => null);
+      clearTimeout(timer);
       if (!resposta.ok) {
         const retryAfter = lerRetryAfter(resposta.headers.get("Retry-After"));
         if (ehCorpoErro(corpo)) {

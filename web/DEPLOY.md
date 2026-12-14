@@ -23,4 +23,5 @@ Não configure `VITE_API_SIMULADA`. Só variáveis `VITE_*` chegam ao navegador;
 2. Abra o site, cole uma mensagem de teste sem dados pessoais e confirme o veredito e o Histórico.
 3. Troque o `[PREENCHER URL]` do topo do `README.md` pela URL do site.
 
-A extensão não depende de CORS: com a permissão de host para a API, o Chrome libera o `fetch` do popup.
+A extensão não depende de CORS: com a permissão de host para a API, o Chrome libera o `fetch` do service worker
+(ADR-0003; o popup só pede a análise por mensagem).

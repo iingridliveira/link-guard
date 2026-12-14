@@ -97,6 +97,33 @@ describe("cliente da IA na extensão", () => {
     });
   });
 
+  it("API-08: se a API não responde em 25 s, desiste e oferece nova tentativa (SEM_CONEXAO)", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchFn = vi.fn(
+        (_url: string, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () =>
+              reject(new DOMException("aborted", "AbortError")),
+            );
+          }),
+      );
+      const cliente = criarClienteIa("https://api.exemplo.com", {
+        fetchFn: fetchFn as unknown as typeof fetch,
+        obterClienteId: () => ID,
+      });
+
+      const resultado = cliente.analisarLink("https://x.com").catch((e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(24_999);
+      expect(fetchFn.mock.calls[0]?.[1]?.signal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(await resultado).toMatchObject({ status: 0, codigo: "SEM_CONEXAO" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("resposta 201 fora do formato vira ERRO_INTERNO, sem derrubar o popup", async () => {
     const fetchFn = vi.fn(async () =>
       resposta(201, { id: "a1", veredito: { classificacao: "x" } }),
