@@ -116,12 +116,18 @@ npm run dev                      # site em http://localhost:5173, API em http://
 
 ## 7. Custo estimado por mês
 
-| Item    | Plano        | Custo/mês                                                     |
-| ------- | ------------ | ------------------------------------------------------------- |
-| Site    | Vercel Hobby | [PREENCHER]                                                   |
-| Backend | Render       | [PREENCHER]                                                   |
-| Banco   | Neon Free    | [PREENCHER]                                                   |
-| LLM     | Gemini API   | análises/mês × custo médio por análise (do log) = [PREENCHER] |
+| Item    | Plano de demo                                       | Custo mensal no plano indicado                                   |
+| ------- | --------------------------------------------------- | ---------------------------------------------------------------- |
+| Site    | [Vercel Hobby](https://vercel.com/docs/plans/hobby) | US$ 0, dentro dos limites do plano                               |
+| Backend | [Render Free](https://render.com/docs/free)         | US$ 0, dentro dos limites; a instância pode dormir quando ociosa |
+| Banco   | [Neon Free](https://neon.com/pricing)               | US$ 0, dentro dos limites do plano                               |
+| LLM     | Cosmos Pro (`claude-haiku-5-5`)                     | Tarifa não confirmada; consumo estimado abaixo                   |
+
+Na rodada real E01–E08 de 12/12/2026, com o limite de 20 s da API, passaram **7 de 8** casos. O log registrou **87.623 tokens de entrada** e **1.829 de saída**, contando também a tentativa que falhou: média de ~10.953 de entrada e ~229 de saída por tentativa, ou ~11,2 mil tokens no total. Mil tentativas semelhantes por mês consumiriam cerca de **11,2 milhões de tokens**; é uma projeção de uma amostra pequena, não um teto.
+
+Com as tarifas do provedor em US$ por milhão de tokens, calcule o custo médio por tentativa como `(10.953 × tarifa de entrada + 229 × tarifa de saída) / 1.000.000` (números com separador de milhares). Multiplique pelo volume mensal estimado. Configure as duas tarifas em `LLM_PRECO_ENTRADA_USD_1M` e `LLM_PRECO_SAIDA_USD_1M` quando estiverem disponíveis; o zero do log sem tarifa cadastrada **não** significa que a análise foi grátis.
+
+Veja o [guia de deploy e verificação](backend/DEPLOY.md).
 
 ## 8. Como trabalhamos
 

@@ -18,7 +18,12 @@ describe("S6a: deploy do backend no Render", () => {
   });
 
   it("S6a: segredos e origem CORS não têm valor no repositório", () => {
-    for (const chave of ["DATABASE_URL", "CORS_ORIGENS", "GEMINI_API_KEY", "ANTHROPIC_API_KEY"]) {
+    for (const chave of [
+      "DATABASE_URL",
+      "CORS_ORIGENS",
+      "ANTHROPIC_API_KEY",
+      "ANTHROPIC_BASE_URL",
+    ]) {
       expect(render).toMatch(new RegExp(`key: ${chave}[^\\n]*\\n\\s+sync: false`));
     }
   });
