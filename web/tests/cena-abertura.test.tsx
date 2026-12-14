@@ -148,4 +148,31 @@ describe("CenaAbertura", () => {
     expect(variavel(cena, "--cor")).toBe("0");
     expect(variavel(cena, "--relevo")).toBe("0");
   });
+
+  it("I8a: recalcula quando a página muda de tamanho (ex.: o resultado aparece), sem rolar", () => {
+    simularMovimentoReduzido(false);
+    const { pagina, rodarQuadros } = simularPagina(800); // ainda sem rolagem: quadro final
+    let avisarMudanca: () => void = () => undefined;
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(cb: () => void) {
+          avisarMudanca = cb;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+
+    const { container } = render(<CenaAbertura />);
+    const cena = container.querySelector<HTMLElement>(".cena");
+    expect(variavel(cena, "--cor")).toBe("1");
+
+    act(() => {
+      pagina.altura = 1320; // o resultado da análise cresceu a página
+      avisarMudanca();
+      rodarQuadros();
+    });
+    expect(variavel(cena, "--cor")).toBe("0");
+  });
 });

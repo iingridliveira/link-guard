@@ -172,10 +172,12 @@ export function CenaAbertura() {
     if (!cena || !chao) return;
     const reduzido = prefereMenosMovimento();
     let quadroPendente = 0;
+    let observador: ResizeObserver | undefined;
 
     function pintar() {
       quadroPendente = 0;
       if (!cena || !chao) return;
+      // Mede pelo chão: ele não gruda na tela, então a posição na página é estável.
       const caixa = chao.getBoundingClientRect();
       aplicar(
         cena,
@@ -196,12 +198,19 @@ export function CenaAbertura() {
     function ligar() {
       window.addEventListener("scroll", agendar, { passive: true });
       window.addEventListener("resize", agendar);
+      // A página cresce quando o resultado da análise aparece: recalcula sem esperar a rolagem.
+      if (typeof ResizeObserver === "function") {
+        observador = new ResizeObserver(agendar);
+        observador.observe(document.body);
+      }
       pintar();
     }
 
     function desligar() {
       window.removeEventListener("scroll", agendar);
       window.removeEventListener("resize", agendar);
+      observador?.disconnect();
+      observador = undefined;
       if (quadroPendente) window.cancelAnimationFrame(quadroPendente);
       quadroPendente = 0;
     }
