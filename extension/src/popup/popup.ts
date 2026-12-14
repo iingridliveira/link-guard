@@ -1,4 +1,12 @@
 import type { LinkAnalysisResult } from "@link-guard/analyzer";
+import { criarClienteIa, obterClienteId } from "../api";
+import { montarAnaliseIa } from "./analise-ia";
+
+const cliente = criarClienteIa(__LINK_GUARD_API_URL__, {
+  obterClienteId: () => obterClienteId(localStorage),
+});
+
+const ROTULO_LOCAL: Record<string, string> = { dangerous: "Perigoso", suspicious: "Suspeito" };
 
 function render(results: LinkAnalysisResult[]): void {
   const summary = document.getElementById("summary")!;
@@ -14,7 +22,18 @@ function render(results: LinkAnalysisResult[]): void {
   for (const result of results) {
     const item = document.createElement("li");
     item.className = result.verdict;
-    item.textContent = `[${result.verdict.toUpperCase()}] ${result.url} — ${result.reasons.join("; ")}`;
+
+    const titulo = document.createElement("p");
+    titulo.className = "link__titulo";
+    titulo.textContent = `${ROTULO_LOCAL[result.verdict] ?? result.verdict}: ${result.url}`;
+
+    const motivos = document.createElement("p");
+    motivos.className = "link__motivos";
+    motivos.textContent = result.reasons.join("; ");
+
+    item.append(titulo, motivos);
+    // Só links suspicious/dangerous chegam aqui (o content script não envia os safe).
+    montarAnaliseIa(item, result.url, cliente);
     list.appendChild(item);
   }
 }
