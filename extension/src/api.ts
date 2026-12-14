@@ -1,0 +1,153 @@
+/**
+ * Cliente do backend para o botão "Analisar com IA" do popup (specs/api.md).
+ * Só usa `POST /api/analises`; a chave do LLM fica no backend (ADR-0001), nada de segredo aqui.
+ * Os tipos repetem só a parte do contrato que o popup mostra.
+ */
+
+export type Classificacao = "dangerous" | "suspicious" | "safe" | "inconclusive" | "refused";
+
+export interface Veredito {
+  classificacao: Classificacao;
+  confianca: number;
+  marca_imitada: string | null;
+  motivos: string[];
+  recomendacao: string;
+  sinais_de_manipulacao: boolean;
+}
+
+export interface Analise {
+  id: string;
+  url_analisada: string;
+  veredito: Veredito;
+}
+
+export interface ClienteIa {
+  analisarLink(url: string, signal?: AbortSignal): Promise<Analise>;
+}
+
+/** Erro da API (corpo `Erro`) ou de rede (`SEM_CONEXAO`, status 0, gerado só no cliente). */
+export class ErroApi extends Error {
+  constructor(
+    readonly status: number,
+    readonly codigo: string,
+    readonly mensagem: string,
+    readonly retryAfterSegundos: number | null = null,
+  ) {
+    super(mensagem);
+    this.name = "ErroApi";
+  }
+}
+
+// API-08: só estes códigos oferecem "Tentar de novo".
+const CODIGOS_COM_NOVA_TENTATIVA = new Set([
+  "BANCO_INDISPONIVEL",
+  "LLM_INDISPONIVEL",
+  "LIMITE_EXCEDIDO",
+  "SEM_CONEXAO",
+]);
+
+export function podeTentarDeNovo(codigo: string): boolean {
+  return CODIGOS_COM_NOVA_TENTATIVA.has(codigo);
+}
+
+export const MENSAGEM_GENERICA = "Algo deu errado do nosso lado. Tente de novo em instantes.";
+export const MENSAGEM_SEM_CONEXAO =
+  "Não conseguimos falar com o servidor. Confira sua internet e tente de novo.";
+
+const CHAVE_CLIENTE_ID = "link-guard:cliente-id";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * HI-05: UUID próprio da extensão, guardado no armazenamento do popup.
+ * É diferente do id do site (limitação aceita em specs/api.md).
+ */
+export function obterClienteId(armazenamento: Storage): string {
+  const salvo = armazenamento.getItem(CHAVE_CLIENTE_ID);
+  if (salvo !== null && UUID.test(salvo)) return salvo;
+  const id = crypto.randomUUID();
+  armazenamento.setItem(CHAVE_CLIENTE_ID, id);
+  return id;
+}
+
+function ehObjeto(valor: unknown): valor is Record<string, unknown> {
+  return typeof valor === "object" && valor !== null;
+}
+
+const CLASSIFICACOES: ReadonlySet<unknown> = new Set<Classificacao>([
+  "dangerous",
+  "suspicious",
+  "safe",
+  "inconclusive",
+  "refused",
+]);
+
+/** Confere o que o popup usa: um corpo fora do formato não pode quebrar a tela. */
+function ehAnalise(valor: unknown): valor is Analise {
+  if (!ehObjeto(valor) || typeof valor.id !== "string" || !ehObjeto(valor.veredito)) return false;
+  if (typeof valor.url_analisada !== "string") return false;
+  const v = valor.veredito;
+  return (
+    CLASSIFICACOES.has(v.classificacao) &&
+    typeof v.confianca === "number" &&
+    (v.marca_imitada === null || typeof v.marca_imitada === "string") &&
+    Array.isArray(v.motivos) &&
+    v.motivos.every((m) => typeof m === "string") &&
+    typeof v.recomendacao === "string" &&
+    typeof v.sinais_de_manipulacao === "boolean"
+  );
+}
+
+function ehCorpoErro(valor: unknown): valor is { erro: { codigo: string; mensagem: string } } {
+  return (
+    ehObjeto(valor) &&
+    ehObjeto(valor.erro) &&
+    typeof valor.erro.codigo === "string" &&
+    typeof valor.erro.mensagem === "string"
+  );
+}
+
+function lerRetryAfter(valor: string | null): number | null {
+  if (valor === null) return null;
+  const segundos = Number(valor);
+  return Number.isFinite(segundos) && segundos >= 0 ? Math.ceil(segundos) : null;
+}
+
+export function criarClienteIa(
+  baseUrl: string,
+  opcoes: { fetchFn?: typeof fetch; obterClienteId: () => string },
+): ClienteIa {
+  const base = baseUrl.replace(/\/+$/, "");
+  const fetchFn = opcoes.fetchFn ?? fetch;
+
+  return {
+    async analisarLink(url, signal) {
+      let resposta: Response;
+      try {
+        // API-05: o link vai como `texto`; não há rota nem campo próprio para a extensão.
+        resposta = await fetchFn(`${base}/api/analises`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Cliente-Id": opcoes.obterClienteId(),
+          },
+          body: JSON.stringify({ texto: url }),
+          signal,
+        });
+      } catch (err) {
+        if (signal?.aborted) throw err;
+        throw new ErroApi(0, "SEM_CONEXAO", MENSAGEM_SEM_CONEXAO);
+      }
+
+      const corpo: unknown = await resposta.json().catch(() => null);
+      if (!resposta.ok) {
+        const retryAfter = lerRetryAfter(resposta.headers.get("Retry-After"));
+        if (ehCorpoErro(corpo)) {
+          throw new ErroApi(resposta.status, corpo.erro.codigo, corpo.erro.mensagem, retryAfter);
+        }
+        throw new ErroApi(resposta.status, "ERRO_INTERNO", MENSAGEM_GENERICA, retryAfter);
+      }
+      if (!ehAnalise(corpo)) throw new ErroApi(500, "ERRO_INTERNO", MENSAGEM_GENERICA);
+      return corpo;
+    },
+  };
+}
