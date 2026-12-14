@@ -13,8 +13,12 @@ const ROTULOS: Record<Classificacao, { texto: string; icone: string }> = {
 // ADR-0001 ("Aviso antes de analisar"): visível antes do envio, junto do botão.
 // Neutro quanto ao provedor de LLM, que é escolhido por env no backend.
 export const AVISO_ENVIO =
-  "Ao analisar, o link inteiro é enviado ao servidor do Link Guard, que o guarda por até 30 dias, " +
+  "Ao analisar, o link inteiro é enviado ao servidor do Link Guard, que guarda o link e o resultado, " +
   "e a um serviço de IA externo. Não analise links com dados pessoais (códigos de acesso, CPF, e-mail).";
+
+// Página que a dupla atualiza sem recompilar a extensão (provedor atual, o que é guardado e por quanto tempo).
+export const URL_PRIVACIDADE =
+  "https://github.com/iingridliveira/link-guard/blob/main/docs/PRIVACIDADE.md";
 
 let proximoId = 0;
 
@@ -69,8 +73,13 @@ export function montarAnaliseIa(destino: HTMLElement, url: string, cliente: Clie
     botao.type = "button";
     botao.setAttribute("aria-label", `Analisar com IA o link ${url}`);
     botao.addEventListener("click", analisar);
-    const aviso = elemento("p", "ia-aviso", AVISO_ENVIO);
+    const aviso = elemento("p", "ia-aviso", `${AVISO_ENVIO} `);
     aviso.id = `ia-aviso-${++proximoId}`;
+    const detalhes = elemento("a", "", "Detalhes de privacidade");
+    detalhes.href = URL_PRIVACIDADE;
+    detalhes.target = "_blank";
+    detalhes.rel = "noopener noreferrer";
+    aviso.append(detalhes);
     botao.setAttribute("aria-describedby", aviso.id);
     trocar(botao, aviso);
   }

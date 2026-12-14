@@ -59,13 +59,27 @@ describe("Analisar com IA no popup", () => {
 
     const aviso = raiz.querySelector(".ia-aviso");
     expect(aviso?.textContent).toMatch(/link inteiro é enviado ao servidor do Link Guard/);
-    expect(aviso?.textContent).toMatch(/até 30 dias/);
+    expect(aviso?.textContent).toMatch(/guarda o link e o resultado/);
+    // O texto da análise some em 30 dias (API-11), mas o link fica em url_analisada: não prometer prazo.
+    expect(aviso?.textContent).not.toMatch(/30 dias/);
     expect(aviso?.textContent).toMatch(/serviço de IA externo/);
     expect(aviso?.textContent).toMatch(/dados pessoais/);
 
     const analisar = botao(raiz, /Analisar com IA/)!;
     expect(analisar.getAttribute("aria-describedby")).toBe(aviso?.id);
     expect(api.analisarLink).not.toHaveBeenCalled();
+  });
+
+  it("ADR-0001: ao lado do aviso, link visível para os detalhes de privacidade, em nova aba", () => {
+    montarAnaliseIa(raiz, URL_SUSPEITA, cliente(analise()));
+
+    const link = raiz.querySelector<HTMLAnchorElement>(".ia-aviso a");
+    expect(link?.textContent).toBe("Detalhes de privacidade");
+    expect(link?.href).toBe(
+      "https://github.com/iingridliveira/link-guard/blob/main/docs/PRIVACIDADE.md",
+    );
+    expect(link?.target).toBe("_blank");
+    expect(link?.rel).toBe("noopener noreferrer");
   });
 
   it("mostra o botão e, ao clicar, envia o link e exibe o veredito com rótulo, motivos e recomendação", async () => {
