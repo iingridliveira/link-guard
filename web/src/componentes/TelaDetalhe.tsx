@@ -1,7 +1,8 @@
-import type { ApiAnalises } from "../api/tipos";
+import type { ApiAnalises, ApiMural } from "../api/tipos";
 import { ApagarAnalise } from "./ApagarAnalise";
 import { ErroAnalise } from "./ErroAnalise";
 import { LinhaDoTempo } from "./LinhaDoTempo";
+import { PublicarNoMural } from "./PublicarNoMural";
 import { formatarData } from "./TelaHistorico";
 import { useCarregar } from "./useCarregar";
 import { Veredito } from "./Veredito";
@@ -11,10 +12,13 @@ export function TelaDetalhe({
   api,
   id,
   aoApagar,
+  mural,
 }: {
   api: Pick<ApiAnalises, "obterAnalise" | "apagarAnalise">;
   id: string;
   aoApagar: () => void;
+  /** I7: só com o mural habilitado (VITE_MURAL_HABILITADO=1). */
+  mural?: Pick<ApiMural, "criarProposta" | "publicarNoMural">;
 }) {
   const { estado, recarregar } = useCarregar((signal) => api.obterAnalise(id, signal), id);
 
@@ -47,6 +51,7 @@ export function TelaDetalhe({
           </p>
 
           <Veredito analise={estado.dados} focarAoMostrar={false} />
+          {mural && <PublicarNoMural api={mural} analise={estado.dados} />}
 
           <h2>Mensagem enviada</h2>
           {estado.dados.texto === null ? (

@@ -1,8 +1,15 @@
 import { analyzeLink, extractUrls } from "@link-guard/analyzer";
 import { useId, useRef, useState, type FormEvent } from "react";
-import { ErroApi, MENSAGEM_GENERICA, type Analise, type ApiAnalises } from "../api/tipos";
+import {
+  ErroApi,
+  MENSAGEM_GENERICA,
+  type Analise,
+  type ApiAnalises,
+  type ApiMural,
+} from "../api/tipos";
 import { ErroAnalise } from "./ErroAnalise";
 import { EtapasAnalise, type Etapa } from "./EtapasAnalise";
+import { PublicarNoMural } from "./PublicarNoMural";
 import { Veredito } from "./Veredito";
 
 // Página que a dupla atualiza sem publicar o site de novo (provedor atual, o que é guardado e por quanto tempo).
@@ -35,7 +42,14 @@ function etapasIniciais(texto: string): Etapa[] {
   ];
 }
 
-export function TelaAnalise({ api }: { api: Pick<ApiAnalises, "criarAnalise"> }) {
+export function TelaAnalise({
+  api,
+  mural,
+}: {
+  api: Pick<ApiAnalises, "criarAnalise">;
+  /** I7: só com o mural habilitado (VITE_MURAL_HABILITADO=1). */
+  mural?: Pick<ApiMural, "criarProposta" | "publicarNoMural">;
+}) {
   const [texto, setTexto] = useState("");
   const [estado, setEstado] = useState<Estado>({ fase: "inicial" });
   const pedidoAtual = useRef(0);
@@ -97,7 +111,14 @@ export function TelaAnalise({ api }: { api: Pick<ApiAnalises, "criarAnalise"> })
       </form>
 
       {estado.fase === "carregando" && <EtapasAnalise etapas={estado.etapas} />}
-      {estado.fase === "resultado" && <Veredito analise={estado.analise} />}
+      {estado.fase === "resultado" && (
+        <>
+          <Veredito analise={estado.analise} />
+          {mural && (
+            <PublicarNoMural key={estado.analise.id} api={mural} analise={estado.analise} />
+          )}
+        </>
+      )}
       {estado.fase === "erro" && (
         <ErroAnalise
           erro={estado.erro}
