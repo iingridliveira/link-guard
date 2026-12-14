@@ -32,7 +32,7 @@ Cada PR é revisado pela outra pessoa da dupla e por um agente de revisão no CI
 
 ## 2. Solução
 
-### Extensão (sem rede, em toda página)
+### Extensão (heurísticas locais em toda página; rede só no "Analisar com IA")
 
 - Escaneia todos os links (`<a href="...">`) da página atual.
 - Aplica heurísticas de segurança para calcular um score de suspeita e um veredito (`safe`, `suspicious`, `dangerous`), entre elas:
@@ -45,7 +45,9 @@ Cada PR é revisado pela outra pessoa da dupla e por um agente de revisão no CI
   - divergência entre o texto exibido do link e o destino real.
 - Destaca visualmente (borda + tooltip) os links suspeitos ou perigosos diretamente na página.
 - Mostra um resumo no popup da extensão e no badge do ícone da barra de ferramentas.
-- Para links suspeitos, o botão **"Analisar com IA"** pede uma análise mais profunda ao agente. <!-- I6 -->
+- Para links suspeitos ou perigosos, o botão **"Analisar com IA"** do popup envia só aquele link ao backend
+  (`POST /api/analises`) e mostra o veredito do agente. A extensão não tem chave nenhuma e só tem permissão de host
+  para a origem da API.
 
 ### Site + agente (para a mensagem que chegou no celular)
 
@@ -109,7 +111,8 @@ npm run dev                      # site em http://localhost:5173, API em http://
 
 ### Instalar a extensão (modo desenvolvedor)
 
-1. Rode `npm run build`.
+1. Rode `npm run build -w extension` (API local em `http://localhost:3333`) ou `npm run build:prod -w extension`
+   (backend no Render). Para outra API, use `LINK_GUARD_API_URL=https://... npm run build -w extension`.
 2. Abra `chrome://extensions` (ou equivalente no seu navegador baseado em Chromium).
 3. Ative o "Modo do desenvolvedor".
 4. Clique em "Carregar sem compactação" e selecione a pasta `extension/dist/`.
@@ -127,7 +130,7 @@ Na rodada real E01–E08 de 12/12/2026, com o limite de 20 s da API, passaram **
 
 Com as tarifas do provedor em US$ por milhão de tokens, calcule o custo médio por tentativa como `(10.953 × tarifa de entrada + 229 × tarifa de saída) / 1.000.000` (números com separador de milhares). Multiplique pelo volume mensal estimado. Configure as duas tarifas em `LLM_PRECO_ENTRADA_USD_1M` e `LLM_PRECO_SAIDA_USD_1M` quando estiverem disponíveis; o zero do log sem tarifa cadastrada **não** significa que a análise foi grátis.
 
-Veja o [guia de deploy e verificação](backend/DEPLOY.md).
+Veja os guias de deploy do [backend](backend/DEPLOY.md) e do [site](web/DEPLOY.md).
 
 ## 8. Como trabalhamos
 

@@ -3,7 +3,7 @@
   "name": "Link Guard",
   "version": "0.1.0",
   "description": "Detecta e sinaliza links falsos ou suspeitos nas páginas que você visita.",
-  "permissions": ["activeTab", "scripting"],
+  "permissions": ["activeTab", "scripting", "storage"],
   "background": {
     "service_worker": "background.js"
   },
