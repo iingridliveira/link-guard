@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
-import type { Analisador, ResultadoAnalise } from "../agent/porta.js";
+import { AnalisadorIndisponivel, type Analisador, type ResultadoAnalise } from "../agent/porta.js";
 import type { Repositorio } from "../db/repositorio.js";
 import { clienteIdDe } from "../app.js";
 import { ErroApi } from "../erros.js";
@@ -143,15 +143,41 @@ export function registrarRotasAnalises(app: FastifyInstance, deps: DepsAnalises)
       }, timeoutMs);
     });
     let resultado: ResultadoAnalise;
+    let etapa: "analisador" | "validacao_resultado" = "analisador";
     try {
       const bruto = await Promise.race([
         analisador.analisar({ texto, url, outrasUrls, signal: controle.signal }),
         limite,
       ]);
+      etapa = "validacao_resultado";
       const valido = ResultadoSchema.safeParse(semNul(bruto));
       if (!valido.success) throw new Error("saída do analisador fora do contrato");
       resultado = valido.data;
-    } catch {
+    } catch (falha) {
+      // Não logar o erro bruto: o SDK pode incluir cabeçalhos e dados da análise.
+      const status =
+        falha instanceof Error
+          ? Object.getOwnPropertyDescriptor(falha, "status")?.value
+          : undefined;
+      const statusProvedor =
+        etapa === "analisador" &&
+        typeof status === "number" &&
+        Number.isInteger(status) &&
+        status >= 400 &&
+        status <= 599
+          ? status
+          : undefined;
+      reply.log.warn(
+        {
+          etapa: controle.signal.aborted
+            ? "timeout"
+            : analisador instanceof AnalisadorIndisponivel
+              ? "provedor_nao_configurado"
+              : etapa,
+          statusProvedor,
+        },
+        "falha na análise de IA",
+      );
       throw new ErroApi(503, "LLM_INDISPONIVEL");
     } finally {
       clearTimeout(timer);

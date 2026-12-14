@@ -334,6 +334,41 @@ describe("POST /api/analises", () => {
     expect(analisador.chamadas).toBe(0);
   });
 
+  it("AG-15: registra só metadados permitidos da falha da IA", async () => {
+    const aviso = vi.fn();
+    const falha = Object.assign(new Error("resposta privada do provedor"), {
+      status: 401,
+      headers: { authorization: "valor de teste" },
+    });
+    const app = await buildApp({
+      config: carregarConfig({}),
+      logger: false,
+      registrarRotas: (a) => {
+        a.addHook("onRequest", async (req) => {
+          req.log.warn = aviso;
+        });
+        registrarRotasAnalises(a, {
+          repo,
+          analisador: {
+            analisar: async () => {
+              throw falha;
+            },
+          },
+        });
+      },
+    });
+    try {
+      const res = await post(app, randomUUID(), { texto: TEXTO });
+      expect(res.statusCode).toBe(503);
+      expect(ErroSchema.parse(res.json()).erro.codigo).toBe("LLM_INDISPONIVEL");
+      expect(aviso.mock.calls).toEqual([
+        [{ etapa: "analisador", statusProvedor: 401 }, "falha na análise de IA"],
+      ]);
+    } finally {
+      await app.close();
+    }
+  });
+
   it("AG-15: analisador que lança erro → 503 LLM_INDISPONIVEL e nada é gravado", async () => {
     const cliente = randomUUID();
     const app = await criar({
