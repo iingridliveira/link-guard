@@ -18,7 +18,7 @@ export const analises = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     clienteId: uuid("cliente_id").notNull(),
-    // null depois da retenÃƒÂ§ÃƒÂ£o (API-11)
+    // null depois da retenção (API-11)
     texto: text("texto"),
     urlAnalisada: text("url_analisada").notNull(),
     outrasUrls: integer("outras_urls").notNull().default(0),
@@ -56,8 +56,8 @@ export const toolCalls = pgTable(
   (t) => [index("tool_calls_analise_idx").on(t.analiseId, t.ordem)],
 );
 
-// S7a â€” mural. VÃ­nculo com cliente/anÃ¡lise Ã© PRIVADO e sÃ³ existe na proposta.
-// A publicaÃ§Ã£o guarda apenas dados pÃºblicos (+ analise_id interno, nunca exposto no DTO).
+// S7a — mural. Vínculo com cliente/análise é PRIVADO e só existe na proposta.
+// A publicação guarda apenas dados públicos (+ analise_id interno, nunca exposto no DTO).
 export const propostasMural = pgTable(
   "propostas_mural",
   {
@@ -87,7 +87,7 @@ export const publicacoesMural = pgTable(
   "publicacoes_mural",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    // set null ao apagar a anÃ¡lise: a publicaÃ§Ã£o fica, o vÃ­nculo some.
+    // set null ao apagar a análise: a publicação fica, o vínculo some.
     analiseId: uuid("analise_id").references(() => analises.id, { onDelete: "set null" }),
     dominioDesarmado: text("dominio_desarmado").notNull(),
     marca: text("marca"),
