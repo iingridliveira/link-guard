@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { ApiAnalises, ApiMural } from "./api/tipos";
 import { escolherApi, muralHabilitado as muralNoAmbiente } from "./api";
+import { CenaAbertura } from "./componentes/CenaAbertura";
+import { Marca } from "./componentes/Marca";
 import { TelaAnalise } from "./componentes/TelaAnalise";
 import { TelaDetalhe } from "./componentes/TelaDetalhe";
 import { TelaHistorico } from "./componentes/TelaHistorico";
@@ -49,33 +51,45 @@ export function App({
   }, [rota.tela]);
 
   return (
-    <div className="pagina">
-      <nav className="navegacao" aria-label="Principal">
-        <a href="#/" aria-current={rota.tela === "analisar" ? "page" : undefined}>
-          Analisar
-        </a>
-        <a href="#/historico" aria-current={rota.tela === "historico" ? "page" : undefined}>
-          Histórico
-        </a>
-        {muralHabilitado && (
-          <a href="#/mural" aria-current={rota.tela === "mural" ? "page" : undefined}>
-            Mural de golpes
+    <>
+      <header className="barra">
+        <div className="barra__conteudo">
+          <a className="marca" href="#/">
+            <Marca />
+            Link Guard
           </a>
-        )}
-      </nav>
+          <nav className="navegacao" aria-label="Principal">
+            <a href="#/" aria-current={rota.tela === "analisar" ? "page" : undefined}>
+              Analisar
+            </a>
+            <a href="#/historico" aria-current={rota.tela === "historico" ? "page" : undefined}>
+              Histórico
+            </a>
+            {muralHabilitado && (
+              <a href="#/mural" aria-current={rota.tela === "mural" ? "page" : undefined}>
+                Mural de golpes
+              </a>
+            )}
+          </nav>
+        </div>
+      </header>
 
-      <main ref={pagina}>
+      <main ref={pagina} className={`pagina pagina--${rota.tela}`}>
         {rota.tela === "analisar" && (
-          <>
-            <header className="cabecalho">
-              <h1 tabIndex={-1}>Esse link é golpe?</h1>
-              <p className="subtitulo">
-                Cole a mensagem que você recebeu por WhatsApp, SMS ou e-mail. A gente analisa o link
-                e explica o resultado.
-              </p>
-            </header>
-            <TelaAnalise api={api} mural={mural} />
-          </>
+          <div className="abertura">
+            {/* I8a: a análise vem antes da cena no DOM e na leitura; a cena é só decorativa. */}
+            <div className="abertura__ferramenta">
+              <header className="cabecalho">
+                <h1 tabIndex={-1}>Esse link é golpe?</h1>
+                <p className="subtitulo">
+                  Cole a mensagem que você recebeu por WhatsApp, SMS ou e-mail. A gente analisa o
+                  link e explica o resultado.
+                </p>
+              </header>
+              <TelaAnalise api={api} mural={mural} />
+            </div>
+            <CenaAbertura />
+          </div>
         )}
         {rota.tela === "historico" && <TelaHistorico api={api} aviso={aviso} />}
         {rota.tela === "mural" && <TelaMural api={apiMural} />}
@@ -92,6 +106,6 @@ export function App({
           />
         )}
       </main>
-    </div>
+    </>
   );
 }

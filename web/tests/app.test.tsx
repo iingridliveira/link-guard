@@ -68,6 +68,31 @@ describe("App", () => {
     ).toBeInTheDocument();
   });
 
+  it("I8a: a barra mostra a marca Link Guard, que leva à análise, com o símbolo só decorativo", () => {
+    render(<App api={apiFalsa()} />);
+    const marca = screen.getByRole("link", { name: "Link Guard" });
+    expect(marca).toHaveAttribute("href", "#/");
+    expect(marca.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    const barra = marca.closest("header");
+    expect(barra).not.toBeNull();
+    expect(within(barra as HTMLElement).getByRole("navigation")).toBeInTheDocument();
+  });
+
+  it("I8a: formulário e aviso de envio estão disponíveis já na primeira renderização, antes da cena", () => {
+    const { container } = render(<App api={apiFalsa()} />);
+    const campo = screen.getByRole("textbox", { name: "Mensagem recebida" });
+    expect(screen.getByRole("button", { name: "Analisar" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Detalhes de privacidade" })).toBeInTheDocument();
+    expect(campo).toHaveAccessibleDescription(/serviço de IA externo/);
+
+    const cena = container.querySelector(".cena");
+    expect(cena).toHaveAttribute("aria-hidden", "true");
+    // A ferramenta vem antes da cena na ordem de leitura e de tabulação.
+    expect(campo.compareDocumentPosition(cena as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
   it("HI-02: o link Histórico abre a lista e marca a página atual", async () => {
     const api = apiFalsa();
     render(<App api={api} />);
