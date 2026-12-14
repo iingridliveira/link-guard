@@ -566,3 +566,83 @@ section > h2 {
   flex-wrap: wrap;
   gap: var(--espaco-3);
 }
+
+/* Publicar no mural (I7: MU-01, MU-02) */
+.mural-publicar {
+  margin-top: var(--espaco-6);
+  padding: var(--espaco-4);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+}
+
+.mural-publicar h2 {
+  margin-top: 0;
+  font-size: 1.125rem;
+}
+
+.mural-publicar__botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-3);
+}
+
+.mural-previa {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--espaco-2) var(--espaco-4);
+  margin: 0 0 var(--espaco-4);
+  padding: var(--espaco-3) var(--espaco-4);
+  background: var(--cor-golpe-fundo);
+  border: 1px solid var(--cor-golpe);
+  border-radius: var(--raio);
+}
+
+.mural-previa dt {
+  font-weight: 600;
+}
+
+.mural-previa dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.mural__dominio {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+/* Mural (I7: MU-04) */
+.mural {
+  display: grid;
+  gap: var(--espaco-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mural__item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--espaco-1) var(--espaco-4);
+  padding: var(--espaco-3) var(--espaco-4);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-left: 4px solid var(--cor-golpe);
+  border-radius: var(--raio);
+}
+
+.mural__item .mural__dominio {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.mural__marca,
+.mural__data {
+  color: var(--cor-texto-suave);
+}
+
+.mural__marca,
+.mural__aviso {
+  grid-column: 1 / -1;
+  margin: 0;
+}

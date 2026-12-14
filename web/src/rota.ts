@@ -2,10 +2,15 @@ import { useEffect, useState } from "react";
 
 // Navegação por `#` (sem biblioteca de rotas): cada análise ganha um endereço próprio
 // e o site continua funcionando como arquivos estáticos.
-export type Rota = { tela: "analisar" } | { tela: "historico" } | { tela: "detalhe"; id: string };
+export type Rota =
+  | { tela: "analisar" }
+  | { tela: "historico" }
+  | { tela: "mural" }
+  | { tela: "detalhe"; id: string };
 
 export function lerRota(hash: string): Rota {
   if (hash === "#/historico") return { tela: "historico" };
+  if (hash === "#/mural") return { tela: "mural" };
   const detalhe = /^#\/analises\/([^/]+)$/.exec(hash);
   if (detalhe) {
     try {
