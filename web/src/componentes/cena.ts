@@ -1,54 +1,61 @@
 /**
- * I8a: quanto da cena de abertura está revelado, a partir só da posição da rolagem.
- * Função pura: o mesmo ponto da página dá sempre o mesmo quadro, então subir volta aos traços.
+ * I8a: em que ponto está a cena de abertura, a partir só da posição da rolagem.
+ * Três momentos em sequência: traços → cor → relevo. Função pura: o mesmo ponto da página dá
+ * sempre o mesmo quadro, então subir desfaz a sequência na ordem inversa.
  */
 export type QuadroCena = {
-  /** 0 = só traços em preto e branco; 1 = cor e relevo. */
-  revelar: number;
-  /** Quanto do fio ainda falta desenhar (stroke-dashoffset, de 490 a 0). */
+  /** Quanto dos traços ainda falta desenhar: TRACADO_INICIAL no começo; 0 = completos. */
   tracado: number;
-  /** Deslocamento das placas em px (de 18 a 0): o relevo "assenta" ao revelar. */
-  profundidade: number;
+  /** 0 = preto e branco; 1 = cores da cena. */
+  cor: number;
+  /** 0 = placas planas, sem sombra; 1 = placas com faces laterais e sombras deslocadas. */
+  relevo: number;
 };
 
 export type MedidasCena = {
-  /** Topo da cena em relação ao início da página, em px. */
-  topoDaCena: number;
+  /** Topo do chão da cena (a faixa de baixo, que não gruda na tela), em relação ao início da página. */
+  topoDoChao: number;
+  alturaDoChao: number;
   /** window.scrollY */
   rolagem: number;
   alturaJanela: number;
-  /** Quanto a página ainda pode rolar no máximo (altura do documento − altura da janela). */
+  /** Quanto a página pode rolar no máximo (altura do documento − altura da janela). */
   rolagemMaxima: number;
 };
 
-export const QUADRO_FINAL: QuadroCena = { revelar: 1, tracado: 0, profundidade: 0 };
+/** No primeiro quadro, cerca de um terço dos traços já aparece: a tela nunca começa vazia. */
+export const TRACADO_INICIAL = 0.65;
 
-const TRACADO_INICIAL = 490;
-const PROFUNDIDADE_INICIAL = 18;
-/** Abaixo disso, não há rolagem suficiente para a transição fazer sentido: mostra o quadro final. */
-const FAIXA_MINIMA = 48;
+export const QUADRO_FINAL: QuadroCena = { tracado: 0, cor: 1, relevo: 1 };
+
+/** Abaixo disso, a transição passaria rápido demais para ser lida: fica o quadro final, estático. */
+export const FAIXA_MINIMA = 160;
 
 const limitar = (n: number) => Math.max(0, Math.min(1, n));
+const suave = (n: number) => {
+  const t = limitar(n);
+  return t * t * (3 - 2 * t);
+};
 
 export function calcularCena({
-  topoDaCena,
+  topoDoChao,
+  alturaDoChao,
   rolagem,
   alturaJanela,
   rolagemMaxima,
 }: MedidasCena): QuadroCena {
-  // A transição começa quando o topo da cena entra no último décimo da janela. Começar mais tarde
-  // deixaria a cena do celular (no fim da página, abaixo do formulário) sem rolagem para revelar.
-  const inicio = Math.max(0, topoDaCena - alturaJanela * 0.9);
-  const faixa = Math.min(320, alturaJanela * 0.39, rolagemMaxima - inicio);
+  // A sequência começa quando o chão aparece no pé da janela e termina quando ele está inteiro
+  // na tela (ou quando a página acaba, se acabar antes).
+  const inicio = Math.max(0, topoDoChao - alturaJanela);
+  const fim = Math.min(rolagemMaxima, topoDoChao + alturaDoChao - alturaJanela);
+  const faixa = fim - inicio;
   if (faixa < FAIXA_MINIMA) return QUADRO_FINAL;
 
   const progresso = limitar((rolagem - inicio) / faixa);
-  // O fio é desenhado na primeira metade; a cor entra depois, com aceleração suave (smoothstep).
-  const r = limitar((progresso - 0.32) / 0.6);
-  const revelar = r * r * (3 - 2 * r);
+  // Cada momento ocupa um terço da faixa, sem sobreposição: dá para ver um de cada vez.
   return {
-    revelar,
-    tracado: TRACADO_INICIAL * (1 - limitar(progresso / 0.52)),
-    profundidade: PROFUNDIDADE_INICIAL * (1 - revelar),
+    tracado: TRACADO_INICIAL * (1 - suave(progresso / 0.34)),
+    cor: suave((progresso - 0.33) / 0.34),
+    relevo: suave((progresso - 0.66) / 0.34),
   };
 }

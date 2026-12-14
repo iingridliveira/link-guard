@@ -735,75 +735,164 @@ section > h2 {
   margin: 0;
 }
 
-/* Primeira tela (I8a): a análise vem primeiro; a cena é decorativa e fica ao lado no desktop, abaixo no celular. */
+/* Primeira tela (I8a): a cena é o fundo da abertura; o formulário fica num painel sólido por cima,
+   visível desde o início. Abaixo dele, o chão da cena dá a faixa de rolagem para a transição. */
 .pagina--analisar {
-  max-width: 72rem;
+  max-width: none;
+  padding: 0;
 }
 
 .abertura {
-  display: grid;
-  gap: var(--espaco-8);
+  --altura-chao: 65vh;
+  --altura-chao: 65svh;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: var(--espaco-6) var(--espaco-4) var(--altura-chao);
+  background: #171717;
 }
 
 .abertura__ferramenta {
-  min-width: 0;
-  max-width: 42rem;
-}
-
-@media (min-width: 64rem) {
-  .abertura {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
-    gap: var(--espaco-12);
-  }
-
-  .cena {
-    position: sticky;
-    top: var(--espaco-6);
-  }
-}
-
-/* Cena de abertura: as variáveis vêm da posição da rolagem (CenaAbertura.tsx). */
-.cena {
-  --revelar: 0;
-  --tracado: 490;
-  --profundidade: 18px;
-  margin: 0;
-  overflow: hidden;
-  background: #1d1823;
-  border: 1px solid #544559;
+  position: relative;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: var(--espaco-6) var(--espaco-4);
+  background: var(--cor-fundo);
   border-radius: var(--raio-painel);
   box-shadow: var(--sombra);
 }
 
-.cena svg {
-  display: block;
-  width: 100%;
-  height: auto;
+@media (min-width: 48rem) {
+  .abertura {
+    padding-top: var(--espaco-8);
+  }
+
+  .abertura__ferramenta {
+    padding: var(--espaco-8);
+  }
 }
 
-.cena__cor {
-  opacity: var(--revelar);
+/* Cena: as variáveis vêm da posição da rolagem (CenaAbertura.tsx), cada uma de 0 a 1. */
+.cena {
+  --tracado: 0.65;
+  --cor: 0;
+  --relevo: 0;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.cena svg {
+  position: absolute;
+  display: block;
+  overflow: visible;
+}
+
+.cena__ceu {
+  position: absolute;
+  inset: 0;
+  opacity: var(--cor);
+  background:
+    radial-gradient(circle at 1px 1px, rgb(158 131 172 / 0.45) 0.8px, transparent 1.2px) 0 0 / 19px
+      19px,
+    linear-gradient(#292039, #171322);
+}
+
+/* Laterais: só quando sobra espaço ao lado do painel; no celular fica só o chão. */
+.cena__ala {
+  display: none;
+  top: var(--espaco-8);
+  bottom: calc(var(--altura-chao) * 0.45);
+  width: calc(50% - 20rem - var(--espaco-6));
+}
+
+.cena__ala--esquerda {
+  left: 0;
+}
+
+.cena__ala--direita {
+  right: 0;
+  transform: scaleX(-1);
+}
+
+@media (min-width: 64rem) {
+  .cena__ala {
+    display: block;
+  }
+}
+
+.cena__ala path {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.cena__chao {
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: var(--altura-chao);
+}
+
+.cena__chao .cena__traco path,
+.cena__chao .cena__fio {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cena .cena__traco .cena__grade {
+  opacity: 0.35;
+  stroke-width: 1.25;
+}
+
+/* 1. Traços: desenhados com a rolagem */
+.cena__fio {
+  stroke-dasharray: 1;
+  stroke-dashoffset: var(--tracado);
 }
 
 .cena__traco {
-  opacity: calc(1 - var(--revelar));
+  opacity: calc(1 - var(--cor));
+}
+
+/* 2. Cor */
+.cena__cor {
+  opacity: var(--cor);
+}
+
+.cena__fio--ouro {
+  stroke: var(--cor-ouro);
+  stroke-width: 3;
+}
+
+.cena__fio--menta {
+  stroke: var(--cor-menta);
+  stroke-width: 3;
+}
+
+/* 3. Relevo: sombras deslocadas e faces laterais aparecem; o topo das placas sobe */
+.cena__relevo,
+.cena__sombra {
+  opacity: var(--relevo);
+}
+
+.cena__sombra {
+  transform: translate(5px, 6px);
 }
 
 .cena__placas {
-  transform: translateY(var(--profundidade));
-}
-
-.cena__fio {
-  stroke-dasharray: 760;
-  stroke-dashoffset: var(--tracado);
+  transform: translateY(calc(var(--relevo) * -26px));
 }
 
 /* Sem JavaScript ou antes dele, quem prefere menos movimento já vê o quadro final. */
 @media (prefers-reduced-motion: reduce) {
   .cena {
-    --revelar: 1;
     --tracado: 0;
-    --profundidade: 0px;
+    --cor: 1;
+    --relevo: 1;
   }
 }

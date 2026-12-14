@@ -1,46 +1,75 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// I8a: primeira tela com a identidade do MIV. A cena é decorativa; a análise vem primeiro.
+// I8a: primeira tela com a identidade do MIV. A cena é o fundo decorativo da abertura;
+// o formulário fica por cima, num painel sólido, e é a primeira coisa da página.
 
-async function revelarDaCena(page: Page): Promise<number> {
-  return page
-    .locator(".cena")
-    .evaluate((el) => Number(getComputedStyle(el).getPropertyValue("--revelar")));
+type Quadro = { tracado: number; cor: number; relevo: number };
+
+async function quadroDaCena(page: Page): Promise<Quadro> {
+  return page.locator(".cena").evaluate((el) => {
+    const estilo = getComputedStyle(el);
+    const ler = (nome: string) => Number(estilo.getPropertyValue(nome));
+    return { tracado: ler("--tracado"), cor: ler("--cor"), relevo: ler("--relevo") };
+  });
 }
 
-test.describe("celular (360 px)", () => {
-  test.use({ viewport: { width: 360, height: 740 } });
+const INICIAL: Quadro = { tracado: 0.65, cor: 0, relevo: 0 };
+const FINAL: Quadro = { tracado: 0, cor: 1, relevo: 1 };
 
-  test("I8a: sem rolagem horizontal e com a análise antes da cena", async ({ page }) => {
-    await page.goto("/");
-    await expect(page.getByLabel("Mensagem recebida")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Detalhes de privacidade" })).toBeVisible();
+async function rolarAte(page: Page, y: number) {
+  await page.evaluate((destino) => window.scrollTo(0, destino), y);
+}
 
-    const larguras = await page.evaluate(() => ({
-      documento: document.documentElement.scrollWidth,
-      janela: window.innerWidth,
-    }));
-    expect(larguras.documento).toBeLessThanOrEqual(larguras.janela);
+for (const [nome, viewport] of [
+  ["celular (360 px)", { width: 360, height: 740 }],
+  ["desktop (1280 px)", { width: 1280, height: 800 }],
+] as const) {
+  test.describe(nome, () => {
+    test.use({ viewport });
 
-    const campo = await page.getByLabel("Mensagem recebida").boundingBox();
-    const cena = await page.locator(".cena").boundingBox();
-    expect(campo && cena && cena.y > campo.y).toBe(true);
+    test("I8a: formulário visível desde o início, sem rolagem horizontal", async ({ page }) => {
+      await page.goto("/");
+      await expect(page.getByLabel("Mensagem recebida")).toBeInViewport();
+      await expect(page.getByRole("link", { name: "Detalhes de privacidade" })).toBeInViewport();
+
+      const larguras = await page.evaluate(() => ({
+        documento: document.documentElement.scrollWidth,
+        janela: window.innerWidth,
+      }));
+      expect(larguras.documento).toBeLessThanOrEqual(larguras.janela);
+
+      // O chão da cena fica abaixo do painel do formulário, nunca atrás dele.
+      const painel = await page.locator(".abertura__ferramenta").boundingBox();
+      const chao = await page.locator(".cena__chao").boundingBox();
+      expect(painel && chao && chao.y >= painel.y + painel.height - 1).toBe(true);
+    });
+
+    test("I8a: traços → cor → relevo ao descer, e de volta aos traços ao subir", async ({
+      page,
+    }) => {
+      await page.goto("/");
+      await expect(page.getByLabel("Mensagem recebida")).toBeVisible();
+      expect(await quadroDaCena(page)).toEqual(INICIAL);
+
+      const maximo = await page.evaluate(
+        () => document.documentElement.scrollHeight - window.innerHeight,
+      );
+      // Faixa maior que a antiga (~240 px no celular): a sequência ainda não terminou aos 240 px.
+      const chaoTopo = await page
+        .locator(".cena__chao")
+        .evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+      const inicio = Math.max(0, chaoTopo - viewport.height);
+      await rolarAte(page, inicio + 240);
+      await expect.poll(async () => (await quadroDaCena(page)).relevo).toBe(0);
+
+      await rolarAte(page, maximo);
+      await expect.poll(() => quadroDaCena(page)).toEqual(FINAL);
+
+      await rolarAte(page, 0);
+      await expect.poll(() => quadroDaCena(page)).toEqual(INICIAL);
+    });
   });
-
-  test("I8a: a cena começa em traços, ganha cor ao rolar e volta aos traços ao subir", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    expect(await revelarDaCena(page)).toBe(0);
-
-    await page.locator(".cena").scrollIntoViewIfNeeded();
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await expect.poll(() => revelarDaCena(page)).toBe(1);
-
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await expect.poll(() => revelarDaCena(page)).toBe(0);
-  });
-});
+}
 
 test.describe("movimento reduzido", () => {
   test.use({ reducedMotion: "reduce" });
@@ -48,7 +77,7 @@ test.describe("movimento reduzido", () => {
   test("I8a: mostra o quadro final parado, sem precisar rolar", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByLabel("Mensagem recebida")).toBeVisible();
-    expect(await revelarDaCena(page)).toBe(1);
+    expect(await quadroDaCena(page)).toEqual(FINAL);
   });
 });
 
