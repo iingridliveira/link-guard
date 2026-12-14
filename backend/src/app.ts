@@ -8,6 +8,8 @@ export interface Deps {
   config: Config;
   /** Registra rotas de negócio; recebe a instância com hooks e handlers de erro já ativos. */
   registrarRotas?: (app: FastifyInstance) => void;
+  /** S7b: só é chamado com `config.muralHabilitado`; desligado, as rotas /api/mural* não existem. */
+  registrarRotasMural?: (app: FastifyInstance) => void;
   logger?: boolean;
 }
 
@@ -43,6 +45,8 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     // Usa o padrão da rota já resolvida, não a URL crua (que pode vir codificada: /%61pi/...).
     const rota = req.routeOptions.url ?? "";
     if (!rota.startsWith("/api/") || rota === "/api/saude") return;
+    // S7b (MU-04): a listagem pública do mural é a única exceção, por método + padrão da rota.
+    if (req.method === "GET" && rota === "/api/mural") return;
     clienteIdDe(req);
   });
 
@@ -70,5 +74,6 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   app.get("/api/saude", async () => ({ ok: true }));
 
   deps.registrarRotas?.(app);
+  if (deps.config.muralHabilitado) deps.registrarRotasMural?.(app);
   return app;
 }

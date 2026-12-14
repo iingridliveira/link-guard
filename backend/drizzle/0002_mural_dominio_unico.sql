@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "publicacoes_mural_dominio_uq" ON "publicacoes_mural" USING btree ("dominio_desarmado");

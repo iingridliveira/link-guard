@@ -8,6 +8,20 @@
       "when": 1796994344294,
       "tag": "0000_aberrant_moira_mactaggert",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797261395400,
+      "tag": "0001_mural",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797262746067,
+      "tag": "0002_mural_dominio_unico",
+      "breakpoints": true
     }
   ]
 }

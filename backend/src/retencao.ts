@@ -1,6 +1,7 @@
 import { and, isNotNull, lt } from "drizzle-orm";
 import { fileURLToPath } from "node:url";
 import { carregarConfig } from "./config.js";
+import { apagarPropostasExpiradasEmLote } from "./db/mural.js";
 import type { Banco } from "./db/repositorio.js";
 import { analises } from "./db/schema.js";
 
@@ -10,16 +11,23 @@ export interface OpcoesRetencao {
   dias: number;
   /** Relógio injetável (ms desde a época). */
   agora?: () => number;
+  /** Máximo de propostas expiradas do mural removidas por execução. */
+  limitePropostasMural?: number;
 }
 
-/** API-11: põe `texto = null` nas análises mais velhas que `dias`; o resto da linha e os tool calls ficam. */
+/**
+ * API-11: põe `texto = null` nas análises mais velhas que `dias`; o resto da linha e os tool calls ficam.
+ * Também remove em lote limitado propostas expiradas do mural (MU-02), mesmo com a flag desligada.
+ */
 export async function aplicarRetencao(db: Banco, opcoes: OpcoesRetencao): Promise<number> {
-  const corte = new Date((opcoes.agora ?? Date.now)() - opcoes.dias * DIA_MS);
+  const agoraMs = (opcoes.agora ?? Date.now)();
+  const corte = new Date(agoraMs - opcoes.dias * DIA_MS);
   const afetadas = await db
     .update(analises)
     .set({ texto: null })
     .where(and(lt(analises.criadaEm, corte), isNotNull(analises.texto)))
     .returning({ id: analises.id });
+  await apagarPropostasExpiradasEmLote(db, new Date(agoraMs), opcoes.limitePropostasMural);
   return afetadas.length;
 }
 

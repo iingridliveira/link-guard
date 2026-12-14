@@ -23,6 +23,11 @@ const EnvSchema = z.object({
   AGENT_MAX_ITERATIONS: z.coerce.number().int().min(1).max(50).default(8),
   // Saltos de proxy confiáveis à frente do backend (0 = desligado: X-Forwarded-For é ignorado).
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  // S7b: mural público (opt-in). Desligado por padrão: as rotas /api/mural* nem são registradas.
+  MURAL_HABILITADO: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
 });
 
 /** Modelo padrão por LLM_PROVIDER (ADR-0002); provedor desconhecido ou ausente usa o do Gemini. */
@@ -41,6 +46,7 @@ export interface Config {
   retencaoAgendada: boolean;
   agentTimeoutMs: number;
   trustProxy: number;
+  muralHabilitado: boolean;
   llmModelo: string;
   agentMaxIteracoes: number;
 }
@@ -59,6 +65,7 @@ export function carregarConfig(env: Record<string, string | undefined> = process
     retencaoAgendada: e.RETENCAO_AGENDADA,
     agentTimeoutMs: e.AGENT_TIMEOUT_MS,
     trustProxy: e.TRUST_PROXY,
+    muralHabilitado: e.MURAL_HABILITADO,
     llmModelo:
       e.LLM_MODEL ??
       (env.LLM_PROVIDER && Object.hasOwn(MODELO_PADRAO, env.LLM_PROVIDER)

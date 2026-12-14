@@ -7,6 +7,9 @@ import { criarRepositorio } from "./db/repositorio.js";
 import { criarLimitador } from "./limites.js";
 import { agendarRetencao, aplicarRetencao } from "./retencao.js";
 import { registrarRotasAnalises } from "./rotas/analises.js";
+import { criarRepositorioMural } from "./db/mural.js";
+import { AVISOS_FIXOS, NOMES_MARCAS } from "./mural-conteudo.js";
+import { registrarRotasMural } from "./rotas/mural.js";
 
 const config = carregarConfig();
 
@@ -39,6 +42,15 @@ const app = await buildApp({
         tetoDiario: config.tetoDiario,
         contarDoDia: (desde) => repo.contarDesde(desde),
       }),
+    }),
+  registrarRotasMural: (a) =>
+    registrarRotasMural(a, {
+      repo,
+      mural: criarRepositorioMural(db, {
+        marcasPermitidas: NOMES_MARCAS,
+        avisosPermitidos: AVISOS_FIXOS,
+      }),
+      limitePorIpMin: config.limitePorIpMin,
     }),
 });
 // AG-11: avisa na subida se o custo das análises vai sair 0 (modelo fora da tabela e sem LLM_PRECO_*).
