@@ -1,7 +1,14 @@
 import { build } from "esbuild";
-import { cpSync, mkdirSync, rmSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { gerarManifest, origemDaApi, URL_API_DEV, URL_API_PRODUCAO } from "./manifest.mjs";
 
 const outDir = "dist";
+
+// --producao usa o backend no Render; LINK_GUARD_API_URL sobrepõe as duas opções.
+const producao = process.argv.includes("--producao");
+const apiUrl = origemDaApi(
+  process.env.LINK_GUARD_API_URL || (producao ? URL_API_PRODUCAO : URL_API_DEV),
+);
 
 rmSync(outDir, { recursive: true, force: true });
 mkdirSync(`${outDir}/popup`, { recursive: true });
@@ -16,9 +23,14 @@ await build({
   outdir: outDir,
   format: "iife",
   target: "es2020",
+  define: { __LINK_GUARD_API_URL__: JSON.stringify(apiUrl) },
 });
 
-cpSync("manifest.json", `${outDir}/manifest.json`);
+const base = JSON.parse(readFileSync("manifest.json", "utf8"));
+writeFileSync(
+  `${outDir}/manifest.json`,
+  JSON.stringify(gerarManifest(base, apiUrl), null, 2) + "\n",
+);
 cpSync("src/popup/popup.html", `${outDir}/popup/popup.html`);
 
-console.log("Build concluído em ./dist");
+console.log(`Build concluído em ./dist (API: ${apiUrl})`);
