@@ -1,0 +1,14 @@
+/*
+ * Destaque dos links que o Link Guard marcou (escaneamento.ts põe o atributo só nos suspeitos).
+ * Fica no CSS da extensão para não sobrescrever o title nem os estilos inline da página:
+ * quando a marca sai, o link volta exatamente ao que a página definiu.
+ */
+a[data-link-guard-flagged="dangerous"] {
+  outline: 2px solid #d32f2f !important;
+  outline-offset: 1px !important;
+}
+
+a[data-link-guard-flagged="suspicious"] {
+  outline: 2px dashed #f9a825 !important;
+  outline-offset: 1px !important;
+}
