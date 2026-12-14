@@ -9,7 +9,11 @@ export type CodigoErro =
   | "LIMITE_EXCEDIDO"
   | "BANCO_INDISPONIVEL"
   | "LLM_INDISPONIVEL"
-  | "ERRO_INTERNO";
+  | "ERRO_INTERNO"
+  // S7b (mural)
+  | "ANALISE_NAO_ELEGIVEL"
+  | "JA_PUBLICADA"
+  | "PROPOSTA_INVALIDA";
 
 export const MENSAGENS: Record<CodigoErro, string> = {
   CLIENTE_ID_INVALIDO:
@@ -22,6 +26,9 @@ export const MENSAGENS: Record<CodigoErro, string> = {
   BANCO_INDISPONIVEL: "O armazenamento está fora do ar agora. Tente de novo em instantes.",
   LLM_INDISPONIVEL: "A análise está indisponível agora. Tente de novo em instantes.",
   ERRO_INTERNO: "Ocorreu um erro inesperado. Tente de novo em instantes.",
+  ANALISE_NAO_ELEGIVEL: "Esta análise não pode ser publicada no mural.",
+  JA_PUBLICADA: "Esta análise já foi publicada no mural.",
+  PROPOSTA_INVALIDA: "A prévia não vale mais. Gere uma nova prévia antes de publicar.",
 };
 
 export class ErroApi extends Error {

@@ -1,6 +1,7 @@
 import { and, desc, eq, gt, lte } from "drizzle-orm";
 import { analises, propostasMural, publicacoesMural } from "./schema.js";
 import type { Banco } from "./repositorio.js";
+import { contemDadosPessoais } from "../mural-conteudo.js";
 
 // S7a: só persistência. Sanitização do aviso, opt-in e rotas são do S7b.
 
@@ -40,11 +41,16 @@ export type ResultadoProposta =
 
 export type ResultadoConfirmacao =
   | { ok: true; publicacao: PublicacaoPublica }
-  | { ok: false; erro: "proposta_nao_encontrada" | "ja_publicada" };
+  | { ok: false; erro: "proposta_nao_encontrada" | "ja_publicada" | "conteudo_invalido" };
 
 export interface OpcoesMural {
   /** Marcas que podem aparecer no mural (ex.: nomes de data/brands.json). */
   marcasPermitidas: ReadonlySet<string>;
+  /**
+   * S7b (MU-03): se informado, o aviso só pode ser uma destas strings fixas, na proposta E na publicação.
+   * Sem ele o repositório ainda recusa avisos com e-mail, URL, domínio, CPF ou telefone.
+   */
+  avisosPermitidos?: ReadonlySet<string>;
 }
 
 /** MU-04: troca cada ponto por `[.]`. Devolve null se não for um host simples. */
@@ -65,6 +71,11 @@ function paraPublica(l: typeof publicacoesMural.$inferSelect): PublicacaoPublica
 }
 
 export function criarRepositorioMural(db: Banco, opcoes: OpcoesMural) {
+  /** MU-03: aviso aceitável para ficar público. */
+  const avisoOk = (aviso: string): boolean =>
+    !contemDadosPessoais(aviso) &&
+    (opcoes.avisosPermitidos === undefined || opcoes.avisosPermitidos.has(aviso));
+
   return {
     /**
      * Cria (ou substitui) a proposta PRIVADA da análise. Não publica nada (MU-02).
@@ -77,6 +88,7 @@ export function criarRepositorioMural(db: Banco, opcoes: OpcoesMural) {
         !dominio ||
         aviso.length === 0 ||
         aviso.length > TAMANHO_MAXIMO_AVISO ||
+        !avisoOk(aviso) ||
         (nova.marca !== null && !opcoes.marcasPermitidas.has(nova.marca)) ||
         nova.expiraEm <= nova.agora
       ) {
@@ -139,6 +151,17 @@ export function criarRepositorioMural(db: Banco, opcoes: OpcoesMural) {
           )
           .returning();
         if (!proposta) return { ok: false, erro: "proposta_nao_encontrada" } as const;
+
+        // MU-03: reconfere no ponto de publicação. Se algo saiu do permitido, a proposta já foi
+        // consumida (DELETE acima) e nada é publicado: é preciso gerar uma nova prévia.
+        if (
+          !avisoOk(proposta.aviso) ||
+          desarmarDominio(proposta.dominioDesarmado.replaceAll("[.]", ".")) !==
+            proposta.dominioDesarmado ||
+          (proposta.marca !== null && !opcoes.marcasPermitidas.has(proposta.marca))
+        ) {
+          return { ok: false, erro: "conteudo_invalido" } as const;
+        }
 
         const [linha] = await tx
           .insert(publicacoesMural)
