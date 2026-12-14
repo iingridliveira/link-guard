@@ -61,6 +61,23 @@ describe("TelaAnalise: formulário", () => {
     expect(textos).toEqual([MENSAGEM]);
   });
 
+  it("ADR-0001: antes de enviar, avisa para onde a mensagem vai e pede para apagar dados pessoais", () => {
+    const { api, textos } = apiControlada();
+    render(<TelaAnalise api={api} />);
+
+    const campo = screen.getByLabelText("Mensagem recebida");
+    const descricao = (campo.getAttribute("aria-describedby") ?? "")
+      .split(" ")
+      .map((id) => document.getElementById(id)?.textContent ?? "")
+      .join(" ");
+
+    expect(descricao).toMatch(/mensagem inteira é enviada ao servidor do Link Guard/);
+    expect(descricao).toMatch(/até 30 dias/);
+    expect(descricao).toMatch(/serviço de IA externo/);
+    expect(descricao).toMatch(/Apague dados pessoais/);
+    expect(textos).toEqual([]);
+  });
+
   it("não envia mensagem vazia", async () => {
     const { api, textos } = apiControlada();
     render(<TelaAnalise api={api} />);

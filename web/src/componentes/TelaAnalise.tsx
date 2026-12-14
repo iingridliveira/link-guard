@@ -37,6 +37,7 @@ export function TelaAnalise({ api }: { api: Pick<ApiAnalises, "criarAnalise"> })
   const pedidoAtual = useRef(0);
   const idCampo = useId();
   const idAjuda = useId();
+  const idAviso = useId();
   const carregando = estado.fase === "carregando";
 
   async function analisar() {
@@ -64,9 +65,15 @@ export function TelaAnalise({ api }: { api: Pick<ApiAnalises, "criarAnalise"> })
         <p id={idAjuda} className="ajuda">
           Cole o texto inteiro, com o link. Até {LIMITE.toLocaleString("pt-BR")} caracteres.
         </p>
+        {/* ADR-0001 ("Aviso antes de analisar"): neutro quanto ao provedor de LLM, escolhido por env no backend. */}
+        <p id={idAviso} className="ajuda aviso-envio">
+          Ao analisar, a mensagem inteira é enviada ao servidor do Link Guard, que a guarda por até
+          30 dias, e a um serviço de IA externo. Apague dados pessoais (nome, CPF, telefone,
+          códigos) antes de colar.
+        </p>
         <textarea
           id={idCampo}
-          aria-describedby={idAjuda}
+          aria-describedby={`${idAjuda} ${idAviso}`}
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
           rows={6}
