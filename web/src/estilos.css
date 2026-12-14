@@ -95,6 +95,13 @@ body {
   color: var(--cor-texto-suave);
 }
 
+.aviso-envio {
+  padding: var(--espaco-2) var(--espaco-3);
+  border-left: 4px solid var(--cor-suspeito);
+  background: var(--cor-suspeito-fundo);
+  color: var(--cor-texto);
+}
+
 .formulario textarea {
   width: 100%;
   min-height: 9rem;
