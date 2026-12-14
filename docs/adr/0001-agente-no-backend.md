@@ -47,10 +47,12 @@ explícito que não nomeia o provedor, com uma página de privacidade que diz qu
 
 - **Aviso neutro quanto ao provedor** (b). O aviso não afirma nada sobre o que o provedor faz com o conteúdo enquanto isso não
   estiver confirmado.
-- **Aviso antes de analisar:** o site (tela I3) e a extensão (tela I6), ambos da Ingrid, mostram antes do envio que o conteúdo vai
-  ao servidor do Link Guard e a um serviço de IA externo, que o texto é apagado em 30 dias e que o link e o resultado ficam
-  guardados, e recomendam apagar dados pessoais. Ao lado do aviso, um link visível leva a
-  [`docs/PRIVACIDADE.md`](../PRIVACIDADE.md).
+- **Aviso antes de analisar:** o site (tela I3) e a extensão (tela I6), ambos da Ingrid, mostram um aviso antes do envio.
+  - **Comum aos dois:** o conteúdo vai ao servidor do Link Guard e a um serviço de IA externo; a pessoa é orientada a não enviar
+    dados pessoais; ao lado do aviso, um link visível leva a [`docs/PRIVACIDADE.md`](../PRIVACIDADE.md).
+  - **Site:** o próprio aviso diz que o texto é apagado em 30 dias e que o link e o resultado ficam guardados.
+  - **Extensão:** o aviso diz que o link e o resultado ficam guardados e deixa o prazo do `texto` para a página de privacidade.
+    Como na extensão o `texto` é o próprio link, o aviso não fala em 30 dias, para não prometer que o link é apagado nesse prazo.
 - **Página de privacidade:** `docs/PRIVACIDADE.md` nomeia o provedor e a hospedagem do deploy atual, lista os serviços que recebem
   o domínio e diz o que fica guardado e por quanto tempo. Ela é atualizada no mesmo PR que trocar `LLM_PROVIDER` ou o provedor
   de produção, sem recompilar a extensão nem republicar o site.
@@ -60,7 +62,8 @@ explícito que não nomeia o provedor, com uma página de privacidade que diz qu
 
 **Consequências:** o backend precisa de uma rotina de limpeza (S2) e de um teste que confira que análises mais antigas que
 `RETENCAO_TEXTO_DIAS` ficam com `texto` nulo e mantêm o `veredito` (API-11). Trocar de provedor (ou de plano) exige atualizar
-`docs/PRIVACIDADE.md`. Se a regra de uso do conteúdo de um provedor for confirmada, o aviso pode citá-la; se o produto passar a ter
+`docs/PRIVACIDADE.md`. Mudar `RETENCAO_TEXTO_DIAS` em produção exige atualizar, no mesmo PR, o aviso do site e
+`docs/PRIVACIDADE.md`, que citam 30 dias. Se a regra de uso do conteúdo de um provedor for confirmada, o aviso pode citá-la; se o produto passar a ter
 usuários reais em volume, exigir um plano sem uso do conteúdo (a) é uma decisão nova (atualiza este ADR).
 
 ## Como é garantida
