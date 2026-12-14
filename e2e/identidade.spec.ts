@@ -49,7 +49,8 @@ for (const [nome, viewport] of [
     }) => {
       await page.goto("/");
       await expect(page.getByLabel("Mensagem recebida")).toBeVisible();
-      expect(await quadroDaCena(page)).toEqual(INICIAL);
+      // A cena se recalcula quando a página termina de montar (CSS, fontes): espera assentar.
+      await expect.poll(() => quadroDaCena(page)).toEqual(INICIAL);
 
       const maximo = await page.evaluate(
         () => document.documentElement.scrollHeight - window.innerHeight,
