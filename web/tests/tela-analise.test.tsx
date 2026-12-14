@@ -61,6 +61,37 @@ describe("TelaAnalise: formulário", () => {
     expect(textos).toEqual([MENSAGEM]);
   });
 
+  it("ADR-0001: antes de enviar, avisa para onde a mensagem vai e pede para apagar dados pessoais", () => {
+    const { api, textos } = apiControlada();
+    render(<TelaAnalise api={api} />);
+
+    const campo = screen.getByLabelText("Mensagem recebida");
+    const descricao = (campo.getAttribute("aria-describedby") ?? "")
+      .split(" ")
+      .map((id) => document.getElementById(id)?.textContent ?? "")
+      .join(" ");
+
+    expect(descricao).toMatch(/mensagem inteira é enviada ao servidor do Link Guard/);
+    // API-11 apaga só o texto em 30 dias; o link (url_analisada) e o resultado ficam.
+    expect(descricao).toMatch(/texto é apagado em 30 dias; o link e o resultado ficam guardados/);
+    expect(descricao).toMatch(/serviço de IA externo/);
+    expect(descricao).toMatch(/Apague dados pessoais/);
+    expect(textos).toEqual([]);
+  });
+
+  it("ADR-0001: ao lado do aviso, link para os detalhes de privacidade, em nova aba", () => {
+    const { api } = apiControlada();
+    render(<TelaAnalise api={api} />);
+
+    const link = screen.getByRole("link", { name: /Detalhes de privacidade/ });
+    expect(link).toHaveAttribute(
+      "href",
+      "https://github.com/iingridliveira/link-guard/blob/main/docs/PRIVACIDADE.md",
+    );
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
   it("não envia mensagem vazia", async () => {
     const { api, textos } = apiControlada();
     render(<TelaAnalise api={api} />);

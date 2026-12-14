@@ -5,6 +5,10 @@ import { ErroAnalise } from "./ErroAnalise";
 import { EtapasAnalise, type Etapa } from "./EtapasAnalise";
 import { Veredito } from "./Veredito";
 
+// Página que a dupla atualiza sem publicar o site de novo (provedor atual, o que é guardado e por quanto tempo).
+const URL_PRIVACIDADE =
+  "https://github.com/iingridliveira/link-guard/blob/main/docs/PRIVACIDADE.md";
+
 const LIMITE = 5000;
 
 type Estado =
@@ -37,6 +41,7 @@ export function TelaAnalise({ api }: { api: Pick<ApiAnalises, "criarAnalise"> })
   const pedidoAtual = useRef(0);
   const idCampo = useId();
   const idAjuda = useId();
+  const idAviso = useId();
   const carregando = estado.fase === "carregando";
 
   async function analisar() {
@@ -64,9 +69,18 @@ export function TelaAnalise({ api }: { api: Pick<ApiAnalises, "criarAnalise"> })
         <p id={idAjuda} className="ajuda">
           Cole o texto inteiro, com o link. Até {LIMITE.toLocaleString("pt-BR")} caracteres.
         </p>
+        {/* ADR-0001 ("Aviso antes de analisar"): neutro quanto ao provedor de LLM, escolhido por env no backend. */}
+        <p id={idAviso} className="ajuda aviso-envio">
+          Ao analisar, a mensagem inteira é enviada ao servidor do Link Guard e a um serviço de IA
+          externo. O texto é apagado em 30 dias; o link e o resultado ficam guardados. Apague dados
+          pessoais (nome, CPF, telefone, códigos) antes de colar.{" "}
+          <a href={URL_PRIVACIDADE} target="_blank" rel="noopener noreferrer">
+            Detalhes de privacidade
+          </a>
+        </p>
         <textarea
           id={idCampo}
-          aria-describedby={idAjuda}
+          aria-describedby={`${idAjuda} ${idAviso}`}
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
           rows={6}
