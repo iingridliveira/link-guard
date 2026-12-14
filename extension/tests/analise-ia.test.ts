@@ -53,6 +53,21 @@ afterEach(() => {
 });
 
 describe("Analisar com IA no popup", () => {
+  it("ADR-0001: antes do envio, mostra junto do botão que o link vai ao servidor e a uma IA externa", () => {
+    const api = cliente(analise());
+    montarAnaliseIa(raiz, URL_SUSPEITA, api);
+
+    const aviso = raiz.querySelector(".ia-aviso");
+    expect(aviso?.textContent).toMatch(/link inteiro é enviado ao servidor do Link Guard/);
+    expect(aviso?.textContent).toMatch(/até 30 dias/);
+    expect(aviso?.textContent).toMatch(/serviço de IA externo/);
+    expect(aviso?.textContent).toMatch(/dados pessoais/);
+
+    const analisar = botao(raiz, /Analisar com IA/)!;
+    expect(analisar.getAttribute("aria-describedby")).toBe(aviso?.id);
+    expect(api.analisarLink).not.toHaveBeenCalled();
+  });
+
   it("mostra o botão e, ao clicar, envia o link e exibe o veredito com rótulo, motivos e recomendação", async () => {
     const api = cliente(analise());
     montarAnaliseIa(raiz, URL_SUSPEITA, api);

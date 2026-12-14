@@ -10,6 +10,14 @@ const ROTULOS: Record<Classificacao, { texto: string; icone: string }> = {
   refused: { texto: "Pedido recusado", icone: "🚫" },
 };
 
+// ADR-0001 ("Aviso antes de analisar"): visível antes do envio, junto do botão.
+// Neutro quanto ao provedor de LLM, que é escolhido por env no backend.
+export const AVISO_ENVIO =
+  "Ao analisar, o link inteiro é enviado ao servidor do Link Guard, que o guarda por até 30 dias, " +
+  "e a um serviço de IA externo. Não analise links com dados pessoais (códigos de acesso, CPF, e-mail).";
+
+let proximoId = 0;
+
 function elemento<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   classe: string,
@@ -61,7 +69,10 @@ export function montarAnaliseIa(destino: HTMLElement, url: string, cliente: Clie
     botao.type = "button";
     botao.setAttribute("aria-label", `Analisar com IA o link ${url}`);
     botao.addEventListener("click", analisar);
-    trocar(botao);
+    const aviso = elemento("p", "ia-aviso", AVISO_ENVIO);
+    aviso.id = `ia-aviso-${++proximoId}`;
+    botao.setAttribute("aria-describedby", aviso.id);
+    trocar(botao, aviso);
   }
 
   function mostrarErro(erro: ErroApi) {
