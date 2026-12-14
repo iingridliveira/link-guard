@@ -15,6 +15,11 @@ function marcar(anchor: HTMLAnchorElement, result: LinkAnalysisResult): void {
   }
 }
 
+function destinoElegivel(anchor: HTMLAnchorElement): boolean {
+  const href = anchor.hasAttribute("href") ? anchor.href : "";
+  return Boolean(href) && !href.startsWith("javascript:") && !href.startsWith("mailto:");
+}
+
 type Analisado = { href: string; texto: string | undefined; resultado: LinkAnalysisResult };
 
 /**
@@ -28,12 +33,20 @@ export function criarEscaneador(analisar: typeof analyzeLink = analyzeLink) {
   const analisados = new WeakMap<HTMLAnchorElement, Analisado>();
 
   return function escanear(doc: Document): LinkAnalysisResult[] {
-    const anchors = Array.from(doc.querySelectorAll("a[href]")) as HTMLAnchorElement[];
+    // Inclui links já marcados que perderam o href, para tirar a marca deles.
+    const anchors = Array.from(
+      doc.querySelectorAll(`a[href], a[${ATRIBUTO_MARCA}]`),
+    ) as HTMLAnchorElement[];
     const suspeitos: LinkAnalysisResult[] = [];
 
     for (const anchor of anchors) {
       const href = anchor.href;
-      if (!href || href.startsWith("javascript:") || href.startsWith("mailto:")) continue;
+      if (!destinoElegivel(anchor)) {
+        // O destino deixou de ser um link (sem href, mailto:, javascript:): sai só a marca.
+        anchor.removeAttribute(ATRIBUTO_MARCA);
+        analisados.delete(anchor);
+        continue;
+      }
       const texto = anchor.textContent ?? undefined;
 
       let guardado = analisados.get(anchor);

@@ -121,7 +121,49 @@ describe("escaneamento da página (content script)", () => {
     expect(links()[0]?.hasAttribute(ATRIBUTO_MARCA)).toBe(false);
   });
 
-  it("ignora javascript: e mailto:", () => {
+  it.each([
+    ["perde o href", (a: HTMLAnchorElement) => a.removeAttribute("href")],
+    [
+      "passa a mailto:",
+      (a: HTMLAnchorElement) => a.setAttribute("href", "mailto:alguem@example.com"),
+    ],
+    ["passa a javascript:", (a: HTMLAnchorElement) => a.setAttribute("href", "javascript:void(0)")],
+  ])("I6: link marcado que %s sai da lista e perde só a marca do Link Guard", (_nome, mudar) => {
+    document.body.innerHTML = `<a href="${GOLPE}" title="Promoção" style="outline: 1px solid blue">Pix</a>`;
+    const escanear = criarEscaneador();
+    expect(urls(escanear(document))).toEqual([GOLPE]);
+
+    const [link] = links();
+    if (link) mudar(link);
+    expect(escanear(document)).toEqual([]);
+    expect(link?.hasAttribute(ATRIBUTO_MARCA)).toBe(false);
+    expect(link?.getAttribute("title")).toBe("Promoção");
+    expect(link?.getAttribute("style")).toBe("outline: 1px solid blue");
+  });
+
+  it("I6: link marcado que volta a ser elegível é marcado de novo", () => {
+    pagina(GOLPE);
+    const escanear = criarEscaneador();
+    escanear(document);
+    const [link] = links();
+    link?.removeAttribute("href");
+    escanear(document);
+
+    link?.setAttribute("href", GOLPE);
+    expect(urls(escanear(document))).toEqual([GOLPE]);
+    expect(link?.getAttribute(ATRIBUTO_MARCA)).toBe("dangerous");
+  });
+
+  it("I6: link removido da página não entra mais na lista", () => {
+    pagina(GOLPE, OUTRO_GOLPE);
+    const escanear = criarEscaneador();
+    expect(urls(escanear(document))).toEqual([GOLPE, OUTRO_GOLPE]);
+
+    links()[0]?.remove();
+    expect(urls(escanear(document))).toEqual([OUTRO_GOLPE]);
+  });
+
+  it("I6: ignora javascript: e mailto:", () => {
     pagina("javascript:void(0)", "mailto:alguem@example.com");
     expect(criarEscaneador()(document)).toEqual([]);
   });
@@ -151,6 +193,7 @@ describe("observação da página (atualiza destaque e badge sem abrir o popup)"
         if (a.firstChild) a.firstChild.nodeValue = "https://www.itau.com.br";
       },
     ],
+    ["href removido", (a: HTMLAnchorElement) => a.removeAttribute("href")],
     ["link novo", () => document.body.insertAdjacentHTML("beforeend", `<a href="${GOLPE}">x</a>`)],
   ])("I6: mudança de %s reescaneia a página", async (_nome, mudar) => {
     const aoMudar = vi.fn();
