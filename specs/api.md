@@ -76,20 +76,20 @@ interface Erro {
 
 ### Códigos de erro
 
-| Status | `codigo`               | Quando                                                                                             |
-| ------ | ---------------------- | -------------------------------------------------------------------------------------------------- |
-| `400`  | `CLIENTE_ID_INVALIDO`  | `X-Cliente-Id` ausente ou que não é UUID (API-01)                                                  |
-| `400`  | `CORPO_INVALIDO`       | JSON malformado, ou `texto` ausente, vazio ou que não é string                                     |
-| `400`  | `SEM_LINK`             | `texto` válido (string de 1 a 5.000 caracteres) sem nenhuma URL (AL-07); nunca para corpo inválido |
-| `400`  | `TEXTO_LONGO`          | `texto` com mais de 5.000 caracteres (AL-08)                                                       |
-| `404`  | `NAO_ENCONTRADA`       | id inexistente, análise de outro cliente (API-03) ou rota inexistente (API-04)                     |
-| `409`  | `JA_PUBLICADA`         | A análise ou o domínio já foi publicado no mural                                                   |
-| `409`  | `PROPOSTA_INVALIDA`    | A proposta armazenada não atende mais às regras do mural; gere outra prévia                        |
-| `422`  | `ANALISE_NAO_ELEGIVEL` | O veredito, a confiança ou o domínio não permitem gerar alerta público no mural                    |
-| `429`  | `LIMITE_EXCEDIDO`      | limite por `X-Cliente-Id` (API-07), por IP ou teto diário (API-10); vem com `Retry-After`          |
-| `503`  | `BANCO_INDISPONIVEL`   | banco fora do ar (HI-04)                                                                           |
-| `503`  | `LLM_INDISPONIVEL`     | provedor de LLM fora do ar (AG-15) ou análise acima de 20 s (API-06)                               |
-| `500`  | `ERRO_INTERNO`         | qualquer falha inesperada                                                                          |
+| Status | `codigo`               | Quando                                                                                                 |
+| ------ | ---------------------- | ------------------------------------------------------------------------------------------------------ |
+| `400`  | `CLIENTE_ID_INVALIDO`  | `X-Cliente-Id` ausente ou que não é UUID (API-01)                                                      |
+| `400`  | `CORPO_INVALIDO`       | JSON malformado, ou `texto` ausente, vazio ou que não é string                                         |
+| `400`  | `SEM_LINK`             | `texto` válido (string de 1 a 5.000 caracteres) sem nenhuma URL (AL-07); nunca para corpo inválido     |
+| `400`  | `TEXTO_LONGO`          | `texto` com mais de 5.000 caracteres (AL-08)                                                           |
+| `404`  | `NAO_ENCONTRADA`       | id inexistente, análise de outro cliente (API-03) ou rota inexistente (API-04)                         |
+| `409`  | `JA_PUBLICADA`         | A análise ou o domínio já foi publicado no mural                                                       |
+| `409`  | `PROPOSTA_INVALIDA`    | A proposta armazenada não atende mais às regras do mural; gere outra prévia                            |
+| `422`  | `ANALISE_NAO_ELEGIVEL` | O veredito, a confiança, sinais de manipulação ou o domínio não permitem gerar alerta público no mural |
+| `429`  | `LIMITE_EXCEDIDO`      | limite por `X-Cliente-Id` (API-07), por IP ou teto diário (API-10); vem com `Retry-After`              |
+| `503`  | `BANCO_INDISPONIVEL`   | banco fora do ar (HI-04)                                                                               |
+| `503`  | `LLM_INDISPONIVEL`     | provedor de LLM fora do ar (AG-15) ou análise acima de 20 s (API-06)                                   |
+| `500`  | `ERRO_INTERNO`         | qualquer falha inesperada                                                                              |
 
 ## Rotas
 
@@ -110,11 +110,11 @@ O mural só registra as rotas abaixo quando `MURAL_HABILITADO=true`; o padrão �
 
 Um alerta público tem `dominio: string` (registrável, desarmado com `[.]`), `marca: string | null` (catálogo), `aviso: string` (texto fixo) e `publicada_em: string` (ISO 8601). Não inclui URL completa, texto da mensagem, logs ou identificadores privados. Domínios não publicáveis incluem domínios oficiais conhecidos, plataformas compartilhadas bloqueadas e rótulos com sequências numéricas potencialmente pessoais.
 
-- `POST /api/mural/propostas`: `{ "analise_id": "<uuid>" }`. Retorna `201` com `{ proposta_id, expira_em, previa: { dominio, marca, aviso } }`. Prévia privada, válida por 15 minutos, só para uma análise do próprio cliente com veredito `dangerous`, confiança ≥ 0,8 e domínio elegível. Não publica (MU-01, MU-02).
+- `POST /api/mural/propostas`: `{ "analise_id": "<uuid>" }`. Retorna `201` com `{ proposta_id, expira_em, previa: { dominio, marca, aviso } }`. Prévia privada, válida por 15 minutos, só para uma análise do próprio cliente com veredito `dangerous`, confiança ≥ 0,8, sem sinais de manipulação (`sinais_de_manipulacao: false`) e domínio elegível. Não publica (MU-01, MU-02).
 - `POST /api/mural/publicacoes`: `{ "proposta_id": "<uuid>", "confirmado": true }`. Retorna `201` com o alerta público. Consome uma proposta válida do próprio cliente e publica seu conteúdo revisado; não aceita texto editado nem republica a mesma análise ou domínio (MU-02, MU-03).
 - `GET /api/mural`: `200` com `{ itens: AlertaPublico[] }`, até 50 alertas, mais recentes primeiro. Não recebe corpo; tem limite próprio por IP (MU-04).
 
-Erros específicos: `422 ANALISE_NAO_ELEGIVEL` na proposta; `409 JA_PUBLICADA` para análise ou domínio já publicado; `409 PROPOSTA_INVALIDA` se uma proposta armazenada deixar de atender às regras, exigindo nova prévia. `404 NAO_ENCONTRADA` também cobre análise/proposta de outro cliente e proposta expirada ou consumida. Aplicam-se ainda `400 CORPO_INVALIDO`, `400 CLIENTE_ID_INVALIDO` nos POSTs, `429 LIMITE_EXCEDIDO` com `Retry-After`, e `503 BANCO_INDISPONIVEL`.
+Erros específicos: `422 ANALISE_NAO_ELEGIVEL` na proposta (inclusive quando `sinais_de_manipulacao` for `true`); `409 JA_PUBLICADA` para análise ou domínio já publicado; `409 PROPOSTA_INVALIDA` se uma proposta armazenada deixar de atender às regras (inclusive análise marcada com `sinais_de_manipulacao: true`), exigindo nova prévia. `404 NAO_ENCONTRADA` também cobre análise/proposta de outro cliente e proposta expirada ou consumida. Aplicam-se ainda `400 CORPO_INVALIDO`, `400 CLIENTE_ID_INVALIDO` nos POSTs, `429 LIMITE_EXCEDIDO` com `Retry-After`, e `503 BANCO_INDISPONIVEL`.
 
 ## API simulada (para o site antes do backend)
 

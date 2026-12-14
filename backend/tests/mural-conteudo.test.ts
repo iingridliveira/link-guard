@@ -86,6 +86,17 @@ describe("MU-04: domínio registrável", () => {
     }
   });
 
+  it.each(["weebly.com", "wordpress.com", "000webhostapp.com"])(
+    "MU-04: recusa plataforma de hospedagem gratuita %s e seus subdomínios",
+    (plataforma) => {
+      expect(PLATAFORMAS_NAO_PUBLICAVEIS.has(plataforma)).toBe(true);
+      expect(dominioRegistravel(`https://${plataforma}/login`)).toBeNull();
+      expect(dominioRegistravel(`https://golpe.${plataforma}/login`)).toBeNull();
+      expect(dominioRegistravel(`https://a.b.${plataforma}/x`)).toBeNull();
+      expect(dominioPermitidoNoMural(plataforma)).toBe(false);
+    },
+  );
+
   it("MU-03/MU-04: dominioPermitidoNoMural valida host registrável contra a mesma política defensiva", () => {
     expect(dominioPermitidoNoMural("banco-falso.com.br")).toBe(true);
     expect(dominioPermitidoNoMural("sub.banco-falso.com.br")).toBe(false);

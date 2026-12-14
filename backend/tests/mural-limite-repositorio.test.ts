@@ -27,7 +27,10 @@ afterAll(async () => {
 const AGORA = new Date("2026-12-14T12:00:00Z");
 const DEPOIS = new Date("2026-12-14T12:15:00Z");
 
-async function analise(cliente: string): Promise<string> {
+async function analise(
+  cliente: string,
+  opcoes: { sinaisDeManipulacao?: boolean } = {},
+): Promise<string> {
   const a = await criarRepositorio(db).criar(cliente, {
     texto: "x https://golpe.com.br",
     url_analisada: "https://golpe.com.br",
@@ -38,7 +41,7 @@ async function analise(cliente: string): Promise<string> {
       marca_imitada: null,
       motivos: ["m"],
       recomendacao: "r",
-      sinais_de_manipulacao: false,
+      sinais_de_manipulacao: opcoes.sinaisDeManipulacao ?? false,
     },
     tokens_entrada: 0,
     tokens_saida: 0,
@@ -171,4 +174,50 @@ describe("MU-03: limite do repositório", () => {
       expect(props).toHaveLength(0);
     },
   );
+
+  it("MU-01/MU-03: repositório recusa proposta de análise com sinais_de_manipulacao=true e bloqueia proposta preexistente na confirmação", async () => {
+    const c = randomUUID();
+    const id = await analise(c, { sinaisDeManipulacao: true });
+
+    expect(
+      await mural().proporPublicacao({
+        ...nova(c, id, AVISO_PADRAO),
+        dominio: "golpe-manipulado.com.br",
+      }),
+    ).toEqual({
+      ok: false,
+      erro: "dados_invalidos",
+    });
+
+    const [preexistente] = await db
+      .insert(schema.propostasMural)
+      .values({
+        analiseId: id,
+        clienteId: c,
+        dominioDesarmado: "golpe-manipulado[.]com[.]br",
+        marca: null,
+        aviso: AVISO_PADRAO,
+        criadaEm: AGORA,
+        expiraEm: DEPOIS,
+      })
+      .returning({ id: schema.propostasMural.id });
+    if (!preexistente) throw new Error("esperava proposta inserida");
+
+    expect(await mural().confirmarPublicacao(c, preexistente.id, AGORA)).toEqual({
+      ok: false,
+      erro: "conteudo_invalido",
+    });
+    expect(
+      await db
+        .select()
+        .from(schema.publicacoesMural)
+        .where(eq(schema.publicacoesMural.analiseId, id)),
+    ).toHaveLength(0);
+    expect(
+      await db
+        .select()
+        .from(schema.propostasMural)
+        .where(eq(schema.propostasMural.id, preexistente.id)),
+    ).toHaveLength(0);
+  });
 });

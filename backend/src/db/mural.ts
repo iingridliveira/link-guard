@@ -122,10 +122,11 @@ export function criarRepositorioMural(db: Banco, opcoes: OpcoesMural) {
       }
       return db.transaction(async (tx) => {
         const [analise] = await tx
-          .select({ id: analises.id })
+          .select({ id: analises.id, sinaisDeManipulacao: analises.sinaisDeManipulacao })
           .from(analises)
           .where(and(eq(analises.id, nova.analiseId), eq(analises.clienteId, nova.clienteId)));
         if (!analise) return { ok: false, erro: "analise_nao_encontrada" } as const;
+        if (analise.sinaisDeManipulacao) return { ok: false, erro: "dados_invalidos" } as const;
 
         const [publicada] = await tx
           .select({ id: publicacoesMural.id })
@@ -184,9 +185,17 @@ export function criarRepositorioMural(db: Banco, opcoes: OpcoesMural) {
           .returning();
         if (!proposta) return { ok: false, erro: "proposta_nao_encontrada" } as const;
 
-        // MU-03: reconfere no ponto de publicação. Se algo saiu do permitido, a proposta já foi
-        // consumida (DELETE acima) e nada é publicado: é preciso gerar uma nova prévia.
+        const [analise] = await tx
+          .select({ sinaisDeManipulacao: analises.sinaisDeManipulacao })
+          .from(analises)
+          .where(eq(analises.id, proposta.analiseId));
+
+        // MU-03: reconfere no ponto de publicação. Se algo saiu do permitido (inclusive análise
+        // marcada com sinais de manipulação), a proposta já foi consumida (DELETE acima) e nada é
+        // publicado: é preciso gerar uma nova prévia.
         if (
+          !analise ||
+          analise.sinaisDeManipulacao ||
           !avisoOk(proposta.aviso) ||
           desarmarDominio(proposta.dominioDesarmado.replaceAll("[.]", ".")) !==
             proposta.dominioDesarmado ||

@@ -93,7 +93,12 @@ export function registrarRotasMural(app: FastifyInstance, deps: DepsMural): void
 
       const v = analise.veredito;
       const dominio = dominioRegistravel(analise.url_analisada);
-      if (v.classificacao !== "dangerous" || v.confianca < CONFIANCA_MINIMA || dominio === null) {
+      if (
+        v.classificacao !== "dangerous" ||
+        v.confianca < CONFIANCA_MINIMA ||
+        v.sinais_de_manipulacao ||
+        dominio === null
+      ) {
         throw new ErroApi(422, "ANALISE_NAO_ELEGIVEL");
       }
       const dominioDesarmado = desarmarDominio(dominio);

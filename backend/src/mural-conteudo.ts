@@ -51,6 +51,10 @@ export const PLATAFORMAS_NAO_PUBLICAVEIS: ReadonlySet<string> = new Set([
   "mega.nz",
   "mediafire.com",
   "pastebin.com",
+  // hospedagem gratuita/compartilhada (lista não exaustiva)
+  "weebly.com",
+  "wordpress.com",
+  "000webhostapp.com",
 ]);
 
 const HOST = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;

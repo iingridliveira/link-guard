@@ -39,8 +39,8 @@ async function novaAnalise(cliente: string): Promise<string> {
       confianca: 0.9,
       marca_imitada: "Banco X",
       motivos: ["motivo"],
-      recomendacao: "NÃ£o clique.",
-      sinais_de_manipulacao: true,
+      recomendacao: "Não clique.",
+      sinais_de_manipulacao: false,
     },
     tokens_entrada: 1,
     tokens_saida: 1,
@@ -77,8 +77,8 @@ function dados(
   };
 }
 
-describe("MU-02: proposta privada nÃ£o publica", () => {
-  it("MU-02: criar proposta nÃ£o cria publicaÃ§Ã£o e nÃ£o aparece na listagem pÃºblica", async () => {
+describe("MU-02: proposta privada não publica", () => {
+  it("MU-02: criar proposta não cria publicação e não aparece na listagem pública", async () => {
     const cliente = randomUUID();
     const analiseId = await novaAnalise(cliente);
     const r = await mural.proporPublicacao(dados(cliente, analiseId));
@@ -87,7 +87,7 @@ describe("MU-02: proposta privada nÃ£o publica", () => {
     expect(await mural.listarPublicas()).toEqual([]);
   });
 
-  it("MU-02: nÃ£o aceita proposta de anÃ¡lise de outro cliente nem de anÃ¡lise inexistente", async () => {
+  it("MU-02: não aceita proposta de análise de outro cliente nem de análise inexistente", async () => {
     const dono = randomUUID();
     const analiseId = await novaAnalise(dono);
     const outro = await mural.proporPublicacao(dados(randomUUID(), analiseId));
@@ -96,7 +96,7 @@ describe("MU-02: proposta privada nÃ£o publica", () => {
     expect(inexistente).toEqual({ ok: false, erro: "analise_nao_encontrada" });
   });
 
-  it("MU-02: repropor a mesma anÃ¡lise substitui a proposta em vez de duplicar", async () => {
+  it("MU-02: repropor a mesma análise substitui a proposta em vez de duplicar", async () => {
     const cliente = randomUUID();
     const analiseId = await novaAnalise(cliente);
     const a = await mural.proporPublicacao(dados(cliente, analiseId, { aviso: "Primeiro." }));
@@ -110,7 +110,7 @@ describe("MU-02: proposta privada nÃ£o publica", () => {
     expect(linhas[0]?.aviso).toBe("Segundo.");
   });
 
-  it("MU-02: entradas invÃ¡lidas sÃ£o rejeitadas (domÃ­nio com URL/path, marca fora do catÃ¡logo, aviso vazio)", async () => {
+  it("MU-02: entradas inválidas são rejeitadas (domínio com URL/path, marca fora do catálogo, aviso vazio)", async () => {
     const cliente = randomUUID();
     const analiseId = await novaAnalise(cliente);
     for (const extra of [
@@ -134,14 +134,14 @@ describe("MU-02: proposta privada nÃ£o publica", () => {
     ).toHaveLength(0);
   });
 
-  it("MU-02: marca nula Ã© permitida", async () => {
+  it("MU-02: marca nula é permitida", async () => {
     const cliente = randomUUID();
     const analiseId = await novaAnalise(cliente);
     const r = await mural.proporPublicacao(dados(cliente, analiseId, { marca: null }));
     expect(r.ok).toBe(true);
   });
 
-  it("MU-02: o banco recusa domÃ­nio com URL mesmo se o repositÃ³rio for contornado", async () => {
+  it("MU-02: o banco recusa domínio com URL mesmo se o repositório for contornado", async () => {
     const cliente = randomUUID();
     const analiseId = await novaAnalise(cliente);
     await expect(
@@ -165,8 +165,8 @@ describe("MU-02: proposta privada nÃ£o publica", () => {
   });
 });
 
-describe("MU-02/MU-04: confirmaÃ§Ã£o consome a proposta e publica", () => {
-  it("MU-04: confirma, consome a proposta e expÃµe sÃ³ o DTO pÃºblico desarmado", async () => {
+describe("MU-02/MU-04: confirmação consome a proposta e publica", () => {
+  it("MU-04: confirma, consome a proposta e expõe só o DTO público desarmado", async () => {
     const cliente = randomUUID();
     const analiseId = await novaAnalise(cliente);
     const p = await mural.proporPublicacao(
@@ -192,7 +192,7 @@ describe("MU-02/MU-04: confirmaÃ§Ã£o consome a proposta e publica", () => {
     expect(lista).toContainEqual(c.publicacao);
   });
 
-  it("MU-04: nada privado vaza no DTO pÃºblico nem na listagem", async () => {
+  it("MU-04: nada privado vaza no DTO público nem na listagem", async () => {
     const cliente = randomUUID();
     const analiseId = await novaAnalise(cliente);
     const p = await mural.proporPublicacao(dados(cliente, analiseId));
@@ -212,7 +212,7 @@ describe("MU-02/MU-04: confirmaÃ§Ã£o consome a proposta e publica", () => {
     }
   });
 
-  it("MU-02: segunda confirmaÃ§Ã£o da mesma proposta falha (consumo atÃ´mico)", async () => {
+  it("MU-02: segunda confirmação da mesma proposta falha (consumo atômico)", async () => {
     const cliente = randomUUID();
     const analiseId = await novaAnalise(cliente);
     const p = await mural.proporPublicacao(dados(cliente, analiseId));
@@ -229,7 +229,7 @@ describe("MU-02/MU-04: confirmaÃ§Ã£o consome a proposta e publica", () => {
     expect(linhas).toHaveLength(1);
   });
 
-  it("MU-02: nÃ£o confirma proposta de outro cliente, expirada ou inexistente", async () => {
+  it("MU-02: não confirma proposta de outro cliente, expirada ou inexistente", async () => {
     const cliente = randomUUID();
     const analiseId = await novaAnalise(cliente);
     const p = await mural.proporPublicacao(dados(cliente, analiseId));
@@ -248,13 +248,13 @@ describe("MU-02/MU-04: confirmaÃ§Ã£o consome a proposta e publica", () => {
       ok: false,
       erro: "proposta_nao_encontrada",
     });
-    // a proposta de outro cliente / expirada nÃ£o foi consumida por engano
+    // a proposta de outro cliente / expirada não foi consumida por engano
     expect(await mural.confirmarPublicacao(cliente, p.proposta.id, AGORA)).toMatchObject({
       ok: true,
     });
   });
 
-  it("MU-02: banco impede duas publicaÃ§Ãµes da mesma anÃ¡lise e a proposta jÃ¡ publicada Ã© recusada", async () => {
+  it("MU-02: banco impede duas publicações da mesma análise e a proposta já publicada é recusada", async () => {
     const cliente = randomUUID();
     const analiseId = await novaAnalise(cliente);
     const p = await mural.proporPublicacao(dados(cliente, analiseId));
@@ -313,12 +313,12 @@ describe("MU-02/MU-04: confirmaÃ§Ã£o consome a proposta e publica", () => {
     });
   });
 
-  it("MU-02: proposta pendente que perde a corrida para publicaÃ§Ã£o existente vira ja_publicada", async () => {
+  it("MU-02: proposta pendente que perde a corrida para publicação existente vira ja_publicada", async () => {
     const cliente = randomUUID();
     const analiseId = await novaAnalise(cliente);
     const p = await mural.proporPublicacao(dados(cliente, analiseId));
     if (!p.ok) throw new Error("proposta");
-    // publicaÃ§Ã£o inserida por outro caminho enquanto a proposta continua pendente
+    // publicação inserida por outro caminho enquanto a proposta continua pendente
     await db.insert(schema.publicacoesMural).values({
       analiseId,
       dominioDesarmado: "x-corrida[.]com[.]br",
@@ -337,7 +337,7 @@ describe("MU-02/MU-04: confirmaÃ§Ã£o consome a proposta e publica", () => {
     ).toHaveLength(1);
   });
 
-  it("MU-04: publicaÃ§Ã£o sobrevive ao apagar a anÃ¡lise, sem o vÃ­nculo; proposta pendente some", async () => {
+  it("MU-04: publicação sobrevive ao apagar a análise, sem o vínculo; proposta pendente some", async () => {
     const cliente = randomUUID();
     const publicada = await novaAnalise(cliente);
     const pendente = await novaAnalise(cliente);
@@ -357,7 +357,7 @@ describe("MU-02/MU-04: confirmaÃ§Ã£o consome a proposta e publica", () => {
     ).toHaveLength(0);
   });
 
-  it("MU-04: listagem pÃºblica Ã© mais recente primeiro e limitada", async () => {
+  it("MU-04: listagem pública é mais recente primeiro e limitada", async () => {
     const cliente = randomUUID();
     const ids: string[] = [];
     for (let i = 0; i < 3; i++) {
@@ -395,8 +395,8 @@ describe("MU-02/MU-04: confirmaÃ§Ã£o consome a proposta e publica", () => {
   });
 });
 
-describe("retenÃ§Ã£o das propostas", () => {
-  it("MU-02: remove sÃ³ propostas expiradas", async () => {
+describe("retenção das propostas", () => {
+  it("MU-02: remove só propostas expiradas", async () => {
     const cliente = randomUUID();
     const a1 = await novaAnalise(cliente);
     const a2 = await novaAnalise(cliente);

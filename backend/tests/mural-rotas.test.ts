@@ -206,7 +206,7 @@ describe("MU-01: proposta", () => {
     expect(r.body).not.toContain("Inventado");
   });
 
-  it("MU-01: só dangerous com confiança >= 0,8", async () => {
+  it("MU-01: só dangerous com confiança >= 0,8 e sem sinais de manipulação", async () => {
     const app = await criar();
     const cliente = randomUUID();
     const casos: Array<[Partial<Veredito>, number]> = [
@@ -225,9 +225,38 @@ describe("MU-01: proposta", () => {
     }
   });
 
-  it("MU-01: URL local, IP, domínio oficial, plataforma/encurtador, PSL privada ou dígitos longos não gera proposta", async () => {
+  it("MU-01: análise dangerous elegível em todo o resto mas com sinais_de_manipulacao=true devolve 422 sem gravar proposta", async () => {
     const app = await criar();
     const cliente = randomUUID();
+    const bloqueadaId = await novaAnalise(cliente, {
+      veredito: {
+        classificacao: "dangerous",
+        confianca: 0.95,
+        marca_imitada: MARCA,
+        sinais_de_manipulacao: true,
+      },
+    });
+    const r = await propor(app, cliente, { analise_id: bloqueadaId });
+    expect(r.statusCode).toBe(422);
+    expect(r.json().erro.codigo).toBe("ANALISE_NAO_ELEGIVEL");
+    const propostas = await db.select().from(schema.propostasMural);
+    expect(propostas.filter((p) => p.analiseId === bloqueadaId)).toHaveLength(0);
+
+    // Controle: mesma análise elegível com sinais_de_manipulacao=false gera proposta normalmente
+    const validaId = await novaAnalise(cliente, {
+      veredito: {
+        classificacao: "dangerous",
+        confianca: 0.95,
+        marca_imitada: MARCA,
+        sinais_de_manipulacao: false,
+      },
+    });
+    const ok = await propor(app, cliente, { analise_id: validaId });
+    expect(ok.statusCode).toBe(201);
+  });
+
+  it("MU-01: URL local, IP, domínio oficial, plataforma/encurtador, PSL privada ou dígitos longos não gera proposta", async () => {
+    const app = await criar();
     for (const url of [
       "http://127.0.0.1/x",
       "http://localhost/x",
@@ -237,7 +266,11 @@ describe("MU-01: proposta", () => {
       "https://meu.github.io/x",
       "https://pagseguro.uol.com.br/login",
       "https://bit.ly/golpe",
+      "https://golpe.weebly.com/login",
+      "https://golpe.wordpress.com/login",
+      "https://golpe.000webhostapp.com/login",
     ]) {
+      const cliente = randomUUID();
       const id = await novaAnalise(cliente, { url });
       const r = await propor(app, cliente, { analise_id: id });
       expect(r.statusCode, url).toBe(422);
@@ -472,6 +505,37 @@ describe("MU-02/MU-03/MU-04: publicação e listagem", () => {
     const r = await publicar(app, dono, { proposta_id: inserida.id, confirmado: true });
     expect(r.statusCode).toBe(409);
     expect(r.json().erro.codigo).toBe("PROPOSTA_INVALIDA");
+  });
+
+  it("MU-01/MU-03: confirmar proposta preexistente de análise com sinais_de_manipulacao=true retorna 409 PROPOSTA_INVALIDA e consome a proposta", async () => {
+    const app = await criar();
+    const dono = randomUUID();
+    const id = await novaAnalise(dono, {
+      veredito: { sinais_de_manipulacao: true },
+    });
+    const [inserida] = await db
+      .insert(schema.propostasMural)
+      .values({
+        analiseId: id,
+        clienteId: dono,
+        dominioDesarmado: "phishing-secreto[.]com[.]br",
+        marca: MARCA,
+        aviso: AVISO_PADRAO,
+        criadaEm: new Date(Date.now() - 1000),
+        expiraEm: new Date(Date.now() + 60_000),
+      })
+      .returning({ id: schema.propostasMural.id });
+    if (!inserida) throw new Error("esperava proposta");
+
+    const r = await publicar(app, dono, { proposta_id: inserida.id, confirmado: true });
+    expect(r.statusCode).toBe(409);
+    expect(r.json().erro.codigo).toBe("PROPOSTA_INVALIDA");
+    expect(await db.select().from(schema.publicacoesMural)).toHaveLength(0);
+
+    // Proposta já foi consumida: segunda tentativa devolve 404 NAO_ENCONTRADA
+    const segunda = await publicar(app, dono, { proposta_id: inserida.id, confirmado: true });
+    expect(segunda.statusCode).toBe(404);
+    expect(segunda.json().erro.codigo).toBe("NAO_ENCONTRADA");
   });
 
   it("MU-02: segundo cliente tentando publicar o mesmo domínio recebe 409 JA_PUBLICADA", async () => {
