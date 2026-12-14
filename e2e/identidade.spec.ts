@@ -93,3 +93,42 @@ test("I8a: Tab sai da barra direto para o formulário, sem passar pela cena", as
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Detalhes de privacidade" })).toBeFocused();
 });
+
+// I8b: Histórico e Detalhe com a identidade, sem rolagem horizontal no celular mesmo com link comprido.
+test.describe("Histórico e Detalhe no celular (360 px)", () => {
+  test.use({ viewport: { width: 360, height: 740 } });
+
+  const LINK_COMPRIDO =
+    "https://atualizacao-cadastral-banco-seguro.example/regularize/conta/agora/" + "a".repeat(120);
+
+  async function semRolagemHorizontal(page: Page) {
+    const larguras = await page.evaluate(() => ({
+      documento: document.documentElement.scrollWidth,
+      janela: window.innerWidth,
+    }));
+    expect(larguras.documento).toBeLessThanOrEqual(larguras.janela);
+  }
+
+  test("I8b: lista e detalhe cabem na tela, com o selo do veredito em texto", async ({ page }) => {
+    await page.goto("/#/");
+    await page.getByLabel("Mensagem recebida").fill(`Seu Pix foi bloqueado: ${LINK_COMPRIDO}`);
+    await page.getByRole("button", { name: "Analisar" }).click();
+    await expect(page.getByRole("region", { name: "Resultado" })).toBeVisible();
+    await semRolagemHorizontal(page);
+
+    await page.getByRole("link", { name: "Histórico" }).click();
+    const item = page.getByRole("listitem").filter({ hasText: LINK_COMPRIDO });
+    await expect(item).toBeVisible();
+    await expect(item.locator(".historico__selo")).toHaveText(/\S+\s+\S+/); // ícone + texto
+    await semRolagemHorizontal(page);
+
+    await item.getByRole("link").click();
+    await expect(page.getByRole("heading", { level: 1, name: "Detalhe da análise" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Resultado" })).toBeVisible();
+    await semRolagemHorizontal(page);
+
+    await page.getByRole("button", { name: "Apagar análise" }).click();
+    await expect(page.getByRole("button", { name: "Sim, apagar" })).toBeFocused();
+    await semRolagemHorizontal(page);
+  });
+});
