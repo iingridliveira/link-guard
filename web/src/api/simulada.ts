@@ -3,13 +3,18 @@
 // simular:429, simular:503-llm, simular:503-banco, simular:404.
 // Histórico (I4): fica na memória da aba. Cenários: "vazio" (começa sem análises) e "banco-fora"
 // (histórico responde 503 BANCO_INDISPONIVEL), escolhidos por VITE_API_SIMULADA=vazio|banco-fora.
+// Mural (I7): propostas e alertas também ficam na memória da aba, com as regras de specs/api.md
+// (prévia de uso único, 422 para análise não elegível, 409 para domínio já publicado).
 import { analyzeUrlForAgent, extractUrls } from "@link-guard/analyzer";
 import {
   ErroApi,
+  podePublicarNoMural,
+  type AlertaMural,
   type Analise,
   type AnaliseDetalhe,
-  type ApiAnalises,
+  type ApiSite,
   type Classificacao,
+  type PropostaMural,
   type ToolCall,
 } from "./tipos";
 
@@ -28,7 +33,14 @@ const MENSAGENS = {
   LIMITE_EXCEDIDO: "Muitos pedidos em pouco tempo. Aguarde um instante e tente de novo.",
   BANCO_INDISPONIVEL: "O armazenamento está fora do ar agora. Tente de novo em instantes.",
   LLM_INDISPONIVEL: "A análise está indisponível agora. Tente de novo em instantes.",
+  ANALISE_NAO_ELEGIVEL: "Esta análise não pode ser publicada no mural.",
+  JA_PUBLICADA: "Esta análise já foi publicada no mural.",
 } as const;
+
+// Mesmo texto de AVISO_PADRAO em backend/src/mural-conteudo.ts.
+const AVISO_MURAL =
+  "Link classificado como perigoso pelo Link Guard. Não clique, não informe dados e avise quem recebeu a mensagem.";
+const VALIDADE_PROPOSTA_MS = 15 * 60_000;
 
 const RECOMENDACOES: Record<Classificacao, string> = {
   dangerous:
@@ -124,7 +136,7 @@ function montarAnalise(texto: string, urls: string[], criadaEm: Date, latenciaMs
 export function criarApiSimulada({
   atrasoMs = 1500,
   cenario = "padrao",
-}: { atrasoMs?: number; cenario?: CenarioSimulado } = {}): ApiAnalises {
+}: { atrasoMs?: number; cenario?: CenarioSimulado } = {}): ApiSite {
   // Da mais recente para a mais antiga, como a API (HI-02).
   const historico: AnaliseDetalhe[] =
     cenario === "vazio"
@@ -137,6 +149,9 @@ export function criarApiSimulada({
             1800,
           ),
         );
+
+  const propostas = new Map<string, PropostaMural & { analiseId: string }>();
+  const mural: Array<AlertaMural & { analiseId: string }> = [];
 
   const naoEncontrada = () => new ErroApi(404, "NAO_ENCONTRADA", MENSAGENS.NAO_ENCONTRADA);
   function exigirBanco() {
@@ -180,6 +195,54 @@ export function criarApiSimulada({
       const i = historico.findIndex((a) => a.id === id);
       if (i === -1) throw naoEncontrada();
       historico.splice(i, 1);
+    },
+    async criarProposta(analiseId, signal) {
+      await esperar(atrasoMs / 3, signal);
+      exigirBanco();
+      const analise = historico.find((a) => a.id === analiseId);
+      if (!analise) throw naoEncontrada();
+      const local = analyzeUrlForAgent(analise.url_analisada);
+      if (
+        !podePublicarNoMural(analise.veredito) ||
+        local.dominio_registravel === null ||
+        local.dominio_oficial
+      ) {
+        throw new ErroApi(422, "ANALISE_NAO_ELEGIVEL", MENSAGENS.ANALISE_NAO_ELEGIVEL);
+      }
+      const dominio = local.dominio_registravel.replaceAll(".", "[.]");
+      if (mural.some((a) => a.analiseId === analiseId || a.dominio === dominio)) {
+        throw new ErroApi(409, "JA_PUBLICADA", MENSAGENS.JA_PUBLICADA);
+      }
+      const proposta = {
+        proposta_id: crypto.randomUUID(),
+        expira_em: new Date(Date.now() + VALIDADE_PROPOSTA_MS).toISOString(),
+        previa: { dominio, marca: analise.veredito.marca_imitada, aviso: AVISO_MURAL },
+      };
+      propostas.set(proposta.proposta_id, { ...proposta, analiseId });
+      return proposta;
+    },
+    async publicarNoMural(propostaId, signal) {
+      await esperar(atrasoMs / 3, signal);
+      exigirBanco();
+      const proposta = propostas.get(propostaId);
+      propostas.delete(propostaId); // uso único, como o DELETE ... RETURNING do backend
+      if (!proposta || Date.parse(proposta.expira_em) <= Date.now()) throw naoEncontrada();
+      if (mural.some((a) => a.dominio === proposta.previa.dominio)) {
+        throw new ErroApi(409, "JA_PUBLICADA", MENSAGENS.JA_PUBLICADA);
+      }
+      const alerta: AlertaMural = { ...proposta.previa, publicada_em: new Date().toISOString() };
+      mural.unshift({ ...alerta, analiseId: proposta.analiseId });
+      return alerta;
+    },
+    async listarMural(signal) {
+      await esperar(atrasoMs / 3, signal);
+      exigirBanco();
+      return mural.slice(0, 50).map(({ dominio, marca, aviso, publicada_em }) => ({
+        dominio,
+        marca,
+        aviso,
+        publicada_em,
+      }));
     },
   };
 }

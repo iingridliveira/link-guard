@@ -2,11 +2,14 @@ import {
   ErroApi,
   MENSAGEM_GENERICA,
   MENSAGEM_SEM_CONEXAO,
+  type AlertaMural,
   type Analise,
   type AnaliseDetalhe,
-  type ApiAnalises,
+  type ApiSite,
   type Classificacao,
   type CorpoErro,
+  type PreviaMural,
+  type PropostaMural,
   type ToolCall,
 } from "./tipos";
 
@@ -106,6 +109,32 @@ function ehListaDeAnalises(valor: unknown): valor is { itens: Analise[] } {
   return ehObjeto(valor) && Array.isArray(valor.itens) && valor.itens.every(ehAnalise);
 }
 
+function ehPrevia(valor: unknown): valor is PreviaMural {
+  return (
+    ehObjeto(valor) &&
+    typeof valor.dominio === "string" &&
+    (valor.marca === null || typeof valor.marca === "string") &&
+    typeof valor.aviso === "string"
+  );
+}
+
+function ehProposta(valor: unknown): valor is PropostaMural {
+  return (
+    ehObjeto(valor) &&
+    typeof valor.proposta_id === "string" &&
+    typeof valor.expira_em === "string" &&
+    ehPrevia(valor.previa)
+  );
+}
+
+function ehAlerta(valor: unknown): valor is AlertaMural {
+  return ehPrevia(valor) && "publicada_em" in valor && typeof valor.publicada_em === "string";
+}
+
+function ehListaDoMural(valor: unknown): valor is { itens: AlertaMural[] } {
+  return ehObjeto(valor) && Array.isArray(valor.itens) && valor.itens.every(ehAlerta);
+}
+
 function lerRetryAfter(valor: string | null): number | null {
   if (valor === null) return null;
   const segundos = Number(valor);
@@ -123,20 +152,24 @@ async function erroDaResposta(resposta: Response): Promise<ErroApi> {
 
 const ERRO_DE_FORMATO = () => new ErroApi(500, "ERRO_INTERNO", MENSAGEM_GENERICA);
 
-export function criarApiHttp(baseUrl: string, fetchFn: typeof fetch = fetch): ApiAnalises {
+export function criarApiHttp(baseUrl: string, fetchFn: typeof fetch = fetch): ApiSite {
   const base = baseUrl.replace(/\/+$/, "");
 
-  /** Faz a requisição com o X-Cliente-Id e traduz rede e 4xx/5xx em ErroApi (API-02, API-08). */
+  /**
+   * Faz a requisição com o X-Cliente-Id e traduz rede e 4xx/5xx em ErroApi (API-02, API-08).
+   * `publica`: rota que dispensa o cabeçalho (API-04, `GET /api/mural`); o id não vai junto.
+   */
   async function requisitar(
     caminho: string,
-    init: { method: "GET" | "POST" | "DELETE"; body?: string },
+    init: { method: "GET" | "POST" | "DELETE"; body?: string; publica?: boolean },
     signal?: AbortSignal,
   ): Promise<Response> {
-    const headers: Record<string, string> = { "X-Cliente-Id": obterClienteId() };
+    const { publica = false, ...pedido } = init;
+    const headers: Record<string, string> = publica ? {} : { "X-Cliente-Id": obterClienteId() };
     if (init.body !== undefined) headers["Content-Type"] = "application/json";
     let resposta: Response;
     try {
-      resposta = await fetchFn(`${base}${caminho}`, { ...init, headers, signal });
+      resposta = await fetchFn(`${base}${caminho}`, { ...pedido, headers, signal });
     } catch (err) {
       if (signal?.aborted) throw err;
       throw new ErroApi(0, "SEM_CONEXAO", MENSAGEM_SEM_CONEXAO);
@@ -172,6 +205,26 @@ export function criarApiHttp(baseUrl: string, fetchFn: typeof fetch = fetch): Ap
     },
     async apagarAnalise(id, signal) {
       await requisitar(caminhoDa(id), { method: "DELETE" }, signal);
+    },
+    async criarProposta(analiseId, signal) {
+      const r = await requisitar(
+        "/api/mural/propostas",
+        { method: "POST", body: JSON.stringify({ analise_id: analiseId }) },
+        signal,
+      );
+      return lerJson(r, ehProposta);
+    },
+    async publicarNoMural(propostaId, signal) {
+      const r = await requisitar(
+        "/api/mural/publicacoes",
+        { method: "POST", body: JSON.stringify({ proposta_id: propostaId, confirmado: true }) },
+        signal,
+      );
+      return lerJson(r, ehAlerta);
+    },
+    async listarMural(signal) {
+      const r = await requisitar("/api/mural", { method: "GET", publica: true }, signal);
+      return (await lerJson(r, ehListaDoMural)).itens;
     },
   };
 }

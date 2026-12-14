@@ -51,6 +51,46 @@ export interface ApiAnalises {
   apagarAnalise(id: string, signal?: AbortSignal): Promise<void>;
 }
 
+/** Prévia do alerta (`POST /api/mural/propostas`): conteúdo fixo gerado pelo backend, não editável. */
+export interface PreviaMural {
+  dominio: string; // registrável, desarmado com [.]
+  marca: string | null; // catálogo
+  aviso: string; // texto fixo
+}
+
+export interface PropostaMural {
+  proposta_id: string;
+  expira_em: string;
+  previa: PreviaMural;
+}
+
+/** Alerta público do mural (`GET /api/mural`, `POST /api/mural/publicacoes`). */
+export interface AlertaMural extends PreviaMural {
+  publicada_em: string;
+}
+
+/** Mural (S7/I7, extra). Só usado com VITE_MURAL_HABILITADO=1. */
+export interface ApiMural {
+  /** MU-01: prévia privada; não publica. */
+  criarProposta(analiseId: string, signal?: AbortSignal): Promise<PropostaMural>;
+  /** MU-02: publica o conteúdo da prévia, com `confirmado: true`. */
+  publicarNoMural(propostaId: string, signal?: AbortSignal): Promise<AlertaMural>;
+  /** MU-04: rota pública, até 50 alertas, mais recentes primeiro. */
+  listarMural(signal?: AbortSignal): Promise<AlertaMural[]>;
+}
+
+/** O site completo: análises e mural. */
+export type ApiSite = ApiAnalises & ApiMural;
+
+/** MU-01: o site só oferece a publicação nestes casos; o backend decide se o domínio é elegível. */
+export function podePublicarNoMural(veredito: Veredito): boolean {
+  return (
+    veredito.classificacao === "dangerous" &&
+    veredito.confianca >= 0.8 &&
+    !veredito.sinais_de_manipulacao
+  );
+}
+
 /** Erro da API (corpo `Erro`) ou de rede (`SEM_CONEXAO`, status 0, só do cliente). */
 export class ErroApi extends Error {
   constructor(
