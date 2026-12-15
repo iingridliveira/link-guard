@@ -142,6 +142,8 @@ jobs:
           # LLM_MODEL vazio = padrão do provedor (anthropic → claude-haiku-5-5; gemini → gemini-3.8-flash).
           LLM_PROVIDER: ${{ vars.LLM_PROVIDER || 'anthropic' }}
           LLM_MODEL: ${{ vars.LLM_MODEL }}
+          # Só os evals: o provedor às vezes passa de 20 s; a produção segue com 20 s (API-06).
+          EVALS_TIMEOUT_MS: "45000"
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ANTHROPIC_BASE_URL: ${{ secrets.ANTHROPIC_BASE_URL }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
