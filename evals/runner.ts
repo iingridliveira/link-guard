@@ -323,7 +323,8 @@ export async function main(
       criarLlm,
       modelo,
       maxIteracoes: config.agentMaxIteracoes,
-      timeoutMs: config.agentTimeoutMs,
+      // #31: só os evals podem esperar mais (EVALS_TIMEOUT_MS); produção segue com AGENT_TIMEOUT_MS (API-06).
+      timeoutMs: tempoDosEvals(process.env.EVALS_TIMEOUT_MS, config.agentTimeoutMs),
       filtro,
     });
     return r.passaram === r.total ? 0 : 1;
@@ -335,4 +336,14 @@ export async function main(
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   process.exitCode = await main();
+}
+
+/** Tempo por caso nos evals: EVALS_TIMEOUT_MS (inteiro entre 1 s e 120 s) ou o mesmo da produção. */
+export function tempoDosEvals(valor: string | undefined, padrao: number): number {
+  if (valor === undefined || valor.trim() === "") return padrao;
+  const n = Number(valor);
+  if (!Number.isInteger(n) || n < 1_000 || n > 120_000) {
+    throw new Error(`EVALS_TIMEOUT_MS inválido: ${valor} (use um inteiro entre 1000 e 120000).`);
+  }
+  return n;
 }

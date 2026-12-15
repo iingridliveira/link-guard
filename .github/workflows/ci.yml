@@ -86,9 +86,6 @@ jobs:
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Ainda não é gate (#31): falta fixar provedor/modelo do CI (ADR-0002), configurar o secret e ajustar o
-    # tempo do runner. Um eval vermelho aparece no log e no artefato, mas não trava o merge.
-    continue-on-error: true
     permissions:
       contents: read
       pull-requests: read # o paths-filter lista os arquivos do PR pela API
@@ -142,6 +139,8 @@ jobs:
           # LLM_MODEL vazio = padrão do provedor (anthropic → claude-haiku-5-5; gemini → gemini-3.8-flash).
           LLM_PROVIDER: ${{ vars.LLM_PROVIDER || 'anthropic' }}
           LLM_MODEL: ${{ vars.LLM_MODEL }}
+          # Só os evals: o provedor às vezes passa de 20 s; a produção segue com 20 s (API-06).
+          EVALS_TIMEOUT_MS: "45000"
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ANTHROPIC_BASE_URL: ${{ secrets.ANTHROPIC_BASE_URL }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

@@ -35,6 +35,7 @@ O job `evals` (`.github/workflows/ci.yml`) roda depois do `verificar` e gasta to
 - **Manual**: `workflow_dispatch` (aba Actions → ci → Run workflow) roda sempre.
 - **Sem chave**: se a chave do provedor escolhido não estiver disponível (`ANTHROPIC_API_KEY` com `anthropic`, `GEMINI_API_KEY` com `gemini`; secret não configurado ou PR de fork), o job emite `::warning::` e termina verde. Não quebra PR de quem não tem a chave.
 - **Configuração**: `LLM_PROVIDER` vem da variable do repositório (padrão `anthropic`) e `LLM_MODEL` também (vazia = padrão do provedor: `claude-haiku-5-5` ou `gemini-3.8-flash`). As chaves vêm dos secrets `ANTHROPIC_API_KEY` e `ANTHROPIC_BASE_URL` (provedor compatível, opcional) ou `GEMINI_API_KEY`, e entram só nos passos que precisam.
+- **Tempo**: no CI, `EVALS_TIMEOUT_MS=45000` dá até 45 s por caso, porque o provedor às vezes passa de 20 s. Vale só para os evals; a produção segue com `AGENT_TIMEOUT_MS` (20 s, API-06).
 - **Resultado**: `evals/resultados/` sobe como artefato `evals-resultados`, mesmo quando um caso falha.
 
 ## Casos mínimos
