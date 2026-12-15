@@ -1,3 +1,4 @@
+import { extractUrls } from "@link-guard/analyzer";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { AnalisadorIndisponivel, type Analisador, type ResultadoAnalise } from "../agent/porta.js";
@@ -72,21 +73,6 @@ const ResultadoSchema = z.object({
   ),
 });
 const IdSchema = z.uuid();
-const URL_RE = /https?:\/\/[^\s<>"'`]+/gi;
-
-/** API-05: URLs http(s) do texto, na ordem, sem pontuação final colada. */
-export function extrairUrls(texto: string): string[] {
-  return (texto.match(URL_RE) ?? [])
-    .map((u) => u.replace(/[.,;:!?)\]}]+$/, ""))
-    .filter((u) => {
-      try {
-        return new URL(u).hostname.length > 0;
-      } catch {
-        return false;
-      }
-    });
-}
-
 /** HI-04: qualquer falha ao falar com o banco vira 503 BANCO_INDISPONIVEL. */
 async function comBanco<T>(fn: () => Promise<T>): Promise<T> {
   try {
@@ -111,7 +97,7 @@ export function registrarRotasAnalises(app: FastifyInstance, deps: DepsAnalises)
     if (!corpo.success) throw new ErroApi(400, "CORPO_INVALIDO");
     const texto = corpo.data.texto;
     if ([...texto].length > TEXTO_MAX) throw new ErroApi(400, "TEXTO_LONGO"); // AL-08
-    const [url, ...outras] = extrairUrls(texto);
+    const [url, ...outras] = extractUrls(texto);
     if (url === undefined) throw new ErroApi(400, "SEM_LINK"); // AL-07
 
     // API-07, API-10: antes de chamar o LLM; só pedidos válidos gastam cota.
