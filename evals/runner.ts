@@ -10,7 +10,7 @@ import { LlmFalso } from "../backend/src/agent/llm/falso.js";
 import { avisoDePreco } from "../backend/src/agent/llm/precos.js";
 import { validarBaseUrl } from "../backend/src/agent/provedor.js";
 import { toolsDoAgente } from "../backend/src/agent/tools/index.js";
-import { extrairUrls } from "../backend/src/rotas/analises.js";
+import { extractUrls } from "@link-guard/analyzer";
 import type { ToolCall, Veredito } from "../backend/src/db/repositorio.js";
 import type {
   AdaptadorLLM,
@@ -211,7 +211,7 @@ async function rodarCaso(caso: Caso, op: OpcoesEvals, sistema: string): Promise<
   try {
     const tools = criarToolsDeFixtures(caso, op.dirFixtures);
     // Mesma extração de URL e mesmos limites da rota POST /api/analises (API-05, AG-02, API-06).
-    const urls = extrairUrls(caso.entrada);
+    const urls = extractUrls(caso.entrada);
     const url = urls[0] ?? caso.entrada;
     const r = await executarAgente(
       {

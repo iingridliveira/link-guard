@@ -3,13 +3,24 @@
   "name": "Link Guard",
   "version": "0.1.0",
   "description": "Detecta e sinaliza links falsos ou suspeitos nas páginas que você visita.",
+  "icons": {
+    "16": "icons/icone-16.png",
+    "32": "icons/icone-32.png",
+    "48": "icons/icone-48.png",
+    "128": "icons/icone-128.png"
+  },
   "permissions": ["activeTab", "scripting", "storage"],
   "background": {
     "service_worker": "background.js"
   },
   "action": {
     "default_popup": "popup/popup.html",
-    "default_title": "Link Guard"
+    "default_title": "Link Guard",
+    "default_icon": {
+      "16": "icons/icone-16.png",
+      "32": "icons/icone-32.png",
+      "48": "icons/icone-48.png"
+    }
   },
   "content_scripts": [
     {

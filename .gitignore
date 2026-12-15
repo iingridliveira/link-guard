@@ -19,3 +19,4 @@ test-results/
 # Resultados de eval locais (o CI guarda os seus como artefato)
 evals/resultados/*.json
 !evals/resultados/.gitkeep
+extension/link-guard-extensao.zip
