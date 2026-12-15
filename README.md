@@ -114,8 +114,11 @@ npm run dev                      # site em http://localhost:5173, API em http://
 A extensão ainda não está na Chrome Web Store. Enquanto isso, ela é instalada a partir de um arquivo ZIP já pronto,
 que conversa com o backend publicado no Render.
 
-1. Baixe o arquivo `link-guard-extensao.zip` na página
-   [Releases](https://github.com/iingridliveira/link-guard/releases) do repositório.
+1. Baixe o arquivo `link-guard-extensao.zip` na release mais recente, na página
+   [Releases](https://github.com/iingridliveira/link-guard/releases) do repositório. O ZIP é gerado pelo workflow
+   **Release da extensão** (`.github/workflows/release-extensao.yml`), a partir do build de produção.
+   Para gerar o mesmo ZIP no seu computador: `npm run build:prod -w extension && npm run empacotar -w extension`
+   (sai em `extension/link-guard-extensao.zip`).
 2. Clique com o botão direito no arquivo e escolha **Extrair tudo**. Guarde a pasta extraída num lugar fixo
    (por exemplo, `Documentos\link-guard-extensao`): se ela for apagada, a extensão para de funcionar.
 3. No navegador, abra `chrome://extensions` (no Edge, `edge://extensions`).
