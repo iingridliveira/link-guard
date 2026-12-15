@@ -1,0 +1,42 @@
+# Publica a extensão pronta para instalar (build de produção em ZIP) numa release do GitHub.
+# Roda à mão (Actions → "Release da extensão" → Run workflow) ou ao enviar uma tag extensao-v*.
+name: Release da extensão
+
+on:
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: "Tag da release (ex.: extensao-v0.1.0)"
+        required: true
+        default: extensao-v0.1.0
+  push:
+    tags: ["extensao-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:prod -w extension
+      - run: npm run empacotar -w extension
+      - name: Publica o ZIP na release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.versao || github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" extension/link-guard-extensao.zip --clobber
+          else
+            gh release create "$TAG" extension/link-guard-extensao.zip \
+              --target "$GITHUB_SHA" \
+              --title "Link Guard — extensão $TAG" \
+              --notes "Extensão pronta para instalar em modo desenvolvedor. Passo a passo no README, seção \"Instalar a extensão sem programar\"."
+          fi

@@ -33,5 +33,7 @@ writeFileSync(
 );
 cpSync("src/popup/popup.html", `${outDir}/popup/popup.html`);
 cpSync("src/content.css", `${outDir}/content.css`);
+cpSync("src/popup/fontes", `${outDir}/popup/fontes`, { recursive: true });
+cpSync("icons", `${outDir}/icons`, { recursive: true });
 
 console.log(`Build concluído em ./dist (API: ${apiUrl})`);
