@@ -4,42 +4,84 @@
     <meta charset="UTF-8" />
     <title>Link Guard</title>
     <style>
-      /* Cores e espaçamentos de web/src/estilos.css. */
+      /* Identidade Link Guard (MIV): tokens de web/src e fontes OFL em ./fontes. */
+      @font-face {
+        font-family: "Space Grotesk";
+        src: url("fontes/space-grotesk.woff2") format("woff2");
+        font-weight: 300 700;
+      }
+      @font-face {
+        font-family: "DM Sans";
+        src: url("fontes/dm-sans.woff2") format("woff2");
+        font-weight: 100 1000;
+      }
       :root {
         --espaco-1: 0.25rem;
         --espaco-2: 0.5rem;
         --espaco-3: 0.75rem;
-        --cor-texto: #1c1f23;
-        --cor-texto-suave: #4a5058;
-        --cor-borda: #c9ced6;
-        --cor-acao: #0b5cad;
-        --cor-acao-hover: #084a8c;
-        --cor-foco: #0b5cad;
-        --cor-golpe: #b3261e;
-        --cor-golpe-fundo: #fdecea;
-        --cor-suspeito: #8a5300;
-        --cor-suspeito-fundo: #fff4e0;
-        --cor-seguro: #1e6b34;
-        --cor-seguro-fundo: #e8f5ec;
+        --espaco-4: 1rem;
+        --cor-fundo: #faf6ec;
+        --cor-cartao: #fffaf4;
+        --cor-texto: #201b27;
+        --cor-texto-suave: #62566a;
+        --cor-borda: #d9cde2;
+        --cor-sombra: #8d76a1;
+        --cor-acao: #201b27;
+        --cor-acao-hover: #352443;
+        --cor-foco: #7543b8;
+        --cor-aviso-fundo: #eee5f3;
+        --cor-golpe: #751f28;
+        --cor-golpe-fundo: #ffe1df;
+        --cor-suspeito: #593700;
+        --cor-suspeito-fundo: #fff1cf;
+        --cor-seguro: #194f43;
+        --cor-seguro-fundo: #d7f5e9;
+        --fonte-titulo: "Space Grotesk", Arial, sans-serif;
+        --fonte-texto: "DM Sans", system-ui, sans-serif;
       }
       body {
-        font-family: system-ui, sans-serif;
+        font-family: var(--fonte-texto);
         color: var(--cor-texto);
-        width: 320px;
+        background: var(--cor-fundo);
+        width: 340px;
         margin: 0;
-        padding: var(--espaco-3);
-      }
-      h1 {
-        font-size: 15px;
-        margin: 0 0 var(--espaco-2);
+        font-size: 13px;
+        line-height: 1.45;
       }
       p {
         margin: 0;
       }
-      #summary {
-        font-size: 13px;
+      .topo {
+        display: flex;
+        align-items: center;
+        gap: var(--espaco-2);
+        padding: var(--espaco-3) var(--espaco-4);
+        background: var(--cor-cartao);
+        border-bottom: 1px solid var(--cor-borda);
+      }
+      .topo svg {
+        width: 26px;
+        height: 26px;
+        flex: none;
+      }
+      h1 {
+        font-family: var(--fonte-titulo);
+        font-size: 17px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        margin: 0;
+      }
+      .topo__selo {
+        margin-left: auto;
+        font-size: 11px;
         color: var(--cor-texto-suave);
-        margin-bottom: var(--espaco-2);
+      }
+      #summary {
+        font-family: var(--fonte-titulo);
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 1.25;
+        padding: var(--espaco-4) var(--espaco-4) var(--espaco-3);
       }
       ul {
         list-style: none;
@@ -47,39 +89,54 @@
         padding: 0;
       }
       #results {
-        max-height: 420px;
+        max-height: 440px;
         overflow-y: auto;
+        padding: 0 var(--espaco-4) var(--espaco-4);
       }
       #results > li {
-        font-size: 12px;
-        padding: var(--espaco-2);
-        border-bottom: 1px solid var(--cor-borda);
-        word-break: break-all;
+        background: var(--cor-cartao);
+        border: 1px solid var(--cor-borda);
+        border-radius: 16px;
+        box-shadow: 4px 5px 0 var(--cor-sombra);
+        padding: var(--espaco-3);
+        margin-bottom: var(--espaco-4);
       }
-      .dangerous {
-        border-left: 4px solid var(--cor-golpe);
+      .link__selo {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 700;
+        border-radius: 999px;
+        padding: 2px 10px;
+        margin-bottom: var(--espaco-2);
       }
-      .suspicious {
-        border-left: 4px solid var(--cor-suspeito);
+      .dangerous .link__selo {
+        color: var(--cor-golpe);
+        background: var(--cor-golpe-fundo);
+      }
+      .suspicious .link__selo {
+        color: var(--cor-suspeito);
+        background: var(--cor-suspeito-fundo);
       }
       .link__titulo {
         font-weight: 600;
+        word-break: break-all;
       }
       .link__motivos {
         color: var(--cor-texto-suave);
         margin-top: var(--espaco-1);
       }
       .ia-area {
-        margin-top: var(--espaco-2);
-        word-break: normal;
+        margin-top: var(--espaco-3);
       }
       .botao {
-        font: inherit;
+        font-family: var(--fonte-texto);
+        font-size: 13px;
+        font-weight: 700;
         color: #fff;
         background: var(--cor-acao);
         border: 0;
-        border-radius: 4px;
-        padding: var(--espaco-1) var(--espaco-2);
+        border-radius: 10px;
+        padding: 9px 16px;
         cursor: pointer;
       }
       .botao:hover:not(:disabled) {
@@ -102,10 +159,14 @@
       .ia-aviso {
         font-size: 11px;
         color: var(--cor-texto-suave);
-        margin-top: var(--espaco-1);
+        background: var(--cor-aviso-fundo);
+        border: 1px solid var(--cor-borda);
+        border-radius: 10px;
+        padding: var(--espaco-2) var(--espaco-3);
+        margin-top: var(--espaco-2);
       }
       .ia-aviso a {
-        color: var(--cor-acao);
+        color: var(--cor-texto);
       }
       .ia-aviso a:focus-visible {
         outline: 2px solid var(--cor-foco);
@@ -113,11 +174,11 @@
       }
       .ia-erro {
         color: var(--cor-golpe);
-        margin-bottom: var(--espaco-1);
+        margin-bottom: var(--espaco-2);
       }
       .ia {
-        padding: var(--espaco-2);
-        border-radius: 4px;
+        padding: var(--espaco-3);
+        border-radius: 12px;
         background: var(--cor-suspeito-fundo);
       }
       .ia--dangerous {
@@ -126,9 +187,14 @@
       .ia--safe {
         background: var(--cor-seguro-fundo);
       }
+      .ia--inconclusive,
+      .ia--refused {
+        background: var(--cor-aviso-fundo);
+      }
       .ia__rotulo {
+        font-family: var(--fonte-titulo);
         font-weight: 700;
-        font-size: 13px;
+        font-size: 15px;
       }
       .ia--dangerous .ia__rotulo {
         color: var(--cor-golpe);
@@ -142,7 +208,7 @@
       .ia__motivos {
         list-style: disc;
         padding-left: 1.25rem;
-        margin: var(--espaco-1) 0;
+        margin: var(--espaco-2) 0;
       }
       .ia__recomendacao {
         font-weight: 600;
@@ -150,7 +216,26 @@
     </style>
   </head>
   <body>
-    <h1>Link Guard</h1>
+    <header class="topo">
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <path
+          d="M24 4 40 11v11c0 10-5.3 16.6-16 22C13.3 38.6 8 32 8 22V11Z"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.8"
+          stroke-linejoin="round"
+        />
+        <path
+          d="m22 16 3-3.1a5.5 5.5 0 0 1 7.8 7.8l-5 5a5.5 5.5 0 0 1-7.8 0m6 6.3L23 35a5.5 5.5 0 0 1-7.8-7.8l5-5a5.5 5.5 0 0 1 7.8 0"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.6"
+          stroke-linecap="round"
+        />
+      </svg>
+      <h1>Link Guard</h1>
+      <span class="topo__selo">Antes do clique</span>
+    </header>
     <div id="summary" role="status">Escaneando a página...</div>
     <ul id="results"></ul>
     <script src="popup.js"></script>

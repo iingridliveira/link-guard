@@ -16,21 +16,28 @@ function render(results: LinkAnalysisResult[]): void {
     return;
   }
 
-  summary.textContent = `${results.length} link(s) suspeito(s)/perigoso(s) encontrado(s).`;
+  summary.textContent =
+    results.length === 1
+      ? "1 link suspeito nesta página"
+      : `${results.length} links suspeitos nesta página`;
 
   for (const result of results) {
     const item = document.createElement("li");
     item.className = result.verdict;
 
+    const selo = document.createElement("span");
+    selo.className = "link__selo";
+    selo.textContent = ROTULO_LOCAL[result.verdict] ?? result.verdict;
+
     const titulo = document.createElement("p");
     titulo.className = "link__titulo";
-    titulo.textContent = `${ROTULO_LOCAL[result.verdict] ?? result.verdict}: ${result.url}`;
+    titulo.textContent = result.url;
 
     const motivos = document.createElement("p");
     motivos.className = "link__motivos";
     motivos.textContent = result.reasons.join("; ");
 
-    item.append(titulo, motivos);
+    item.append(selo, titulo, motivos);
     // Só links suspicious/dangerous chegam aqui (o content script não envia os safe).
     montarAnaliseIa(item, result.url, cliente);
     list.appendChild(item);
