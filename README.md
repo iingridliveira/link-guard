@@ -109,7 +109,32 @@ npm run verify
 npm run dev                      # site em http://localhost:5173, API em http://localhost:3333
 ```
 
-### Instalar a extensão (modo desenvolvedor)
+### Instalar a extensão sem programar (Chrome, Edge ou Brave)
+
+A extensão ainda não está na Chrome Web Store. Enquanto isso, ela é instalada a partir de um arquivo ZIP já pronto,
+que conversa com o backend publicado no Render.
+
+1. Baixe o arquivo `link-guard-extensao.zip` na página
+   [Releases](https://github.com/iingridliveira/link-guard/releases) do repositório.
+2. Clique com o botão direito no arquivo e escolha **Extrair tudo**. Guarde a pasta extraída num lugar fixo
+   (por exemplo, `Documentos\link-guard-extensao`): se ela for apagada, a extensão para de funcionar.
+3. No navegador, abra `chrome://extensions` (no Edge, `edge://extensions`).
+4. Ative o **Modo do desenvolvedor**, no canto superior direito (no Edge, no menu da esquerda).
+5. Clique em **Carregar sem compactação** e escolha a pasta extraída, a que tem o arquivo `manifest.json` dentro.
+   Se aparecer "Manifesto ausente", você escolheu a pasta de fora: entre uma pasta a mais.
+6. Clique no ícone de quebra-cabeça da barra do navegador e no alfinete ao lado de **Link Guard** para fixar o
+   escudo na barra.
+
+**Como usar:** abra qualquer página com links. Os suspeitos ganham um contorno, e o número de alertas aparece no
+ícone. Clique no ícone para ver os motivos e, se quiser, em **Analisar com IA**. A primeira análise depois de um
+tempo sem uso pode falhar enquanto o servidor acorda; clique em **Tentar de novo**.
+
+**Para atualizar:** baixe o ZIP novo, substitua a pasta e clique em **↻ Recarregar** no cartão do Link Guard em
+`chrome://extensions`.
+
+**Para remover:** em `chrome://extensions`, clique em **Remover** no cartão do Link Guard.
+
+### Instalar a extensão a partir do código (modo desenvolvedor)
 
 1. Rode `npm run build -w extension` (API local em `http://localhost:3333`) ou `npm run build:prod -w extension`
    (backend no Render). Para outra API, use `LINK_GUARD_API_URL=https://... npm run build -w extension`.
