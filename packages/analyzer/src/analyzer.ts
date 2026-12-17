@@ -291,10 +291,10 @@ function decodeHostnameLabels(hostname: string): string {
 
 /** Finds the first credible displayed host that disagrees with the actual destination. */
 function findDisplayedMismatch(text: string, destination: string): string | undefined {
-  // Treat common prose delimiters as separators, not part of an address.
-  const tokens = text.split(/[\s,;!()[\]{}<>"“”'‘’→]+/u).filter(Boolean);
+  // Unicode prose delimiters, except punctuation that can be internal to a URL.
+  const tokens = text.split(/(?:\s|(?![./:%?#@\\-])[\p{P}\p{S}\p{Cf}])+/u).filter(Boolean);
   for (const token of tokens) {
-    const label = token.replace(/\.+$/u, "");
+    const label = token.replace(/^[.:]+|(?<=[^.:])[.:]+$/gu, "");
     if (!label || label.includes("\\")) continue;
 
     const hasScheme = /^https?:\/\//i.test(label);

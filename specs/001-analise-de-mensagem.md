@@ -4,11 +4,6 @@
 **Donos:** site e regras — Ingrid; backend — Samuel. Contrato em [`api.md`](api.md).
 **Fluxo central:** colar a mensagem (ou só o link) → ver o veredito explicado → saber o que fazer.
 
-## Critério do texto visível na extensão
-
-- **FP-01:** Quando o texto visível de um link exibir um endereço com sufixo ICANN reconhecido, o analyzer deve sinalizar divergência se o destino não corresponder ao domínio exibido. Dentro de uma frase, somente endereços com `http://`, `https://` ou `www.` e domínios oficiais do catálogo contam. Pontuação ao redor do endereço não impede a comparação, e um candidato compatível não elimina a verificação dos demais.
-- **FP-01 (controle negativo):** Se o texto contiver apenas nomes de tecnologias com sufixo inexistente, nomes de arquivo convencionais como `README.md` ou nomes isolados terminados em `.py` ou `.sh` sem indicação explícita de URL, então o analyzer não deve sinalizar divergência por esse texto. As demais regras continuam valendo.
-
 ## Critérios de aceite
 
 | ID    | Critério (EARS)                                                                                                                                                                                                                                                                                   |
@@ -24,3 +19,8 @@
 | AL-09 | Se a URL apontar para `localhost`, IP privado, IP de link-local ou porta diferente de 80/443, então o sistema deve recusar a análise de página sem acessá-la e explicar o motivo. A checagem vale para o IP obtido ao resolver o DNS, e a conexão deve usar esse mesmo IP (contra DNS rebinding). |
 | AL-10 | Se a análise falhar, então o frontend deve mostrar `erro.mensagem` sem perder o texto digitado e, só nos códigos em que a API-08 permite nova tentativa, a opção "Tentar de novo".                                                                                                                |
 | AL-11 | O sistema deve concluir 95% das análises em até 15 segundos, abaixo do corte de 20 s da API-06, medido pela latência registrada no runner dos evals (`npm run evals`).                                                                                                                            |
+| FP-01 | Quando o texto visível exibir um endereço elegível, o analyzer deve sinalizar divergência se o domínio exibido não corresponder ao destino. Pontuação ao redor não impede a comparação; um candidato compatível não dispensa a verificação dos demais.                                            |
+
+**Elegibilidade (FP-01):** o domínio deve ter sufixo ICANN reconhecido. Dentro de uma frase, só contam URLs `http://` ou `https://`, endereços com `www.` e domínios oficiais do catálogo. Um domínio não catalogado escrito no meio da frase sem esses prefixos não gera divergência por texto.
+
+Se um rótulo isolado e sem indicação explícita de URL coincidir com um nome convencional como `README.md` ou com um nome simples terminado em `.py` ou `.sh`, então o analyzer não deve pontuar divergência por esse rótulo. Isso inclui domínios reais ambíguos, como `bit.sh` e `x.py`, quando escritos sozinhos, sem esquema, `www.`, caminho ou porta e fora do catálogo. Essa exceção não desativa as demais regras.

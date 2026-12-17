@@ -102,6 +102,13 @@ describe("analyzeLink", () => {
     "(paypal.com)",
     "paypal.com!",
     "paypal.com.",
+    "*paypal.com*",
+    "paypal.com|",
+    "paypal.com—entre",
+    "«paypal.com»",
+    "paypal.com:",
+    "Acesse paypal.com…",
+    "paypal.com\u200b",
     "🔒 paypal.com",
     "https://paypal.com, entre agora",
     "Confira www.example.net e www.example.org",
@@ -123,7 +130,7 @@ describe("analyzeLink", () => {
     );
   });
 
-  it("FP-01: does not flag matching link text and destination", () => {
+  it("does not flag matching link text and destination", () => {
     const result = analyzeLink("https://www.github.com/", "www.github.com");
     expect(result.reasons.some((r) => r.includes("mismatch"))).toBe(false);
   });
