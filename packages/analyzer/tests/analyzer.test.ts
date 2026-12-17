@@ -79,7 +79,7 @@ describe("analyzeLink", () => {
     ["https://github.com/exemplo/projeto", "Abrir README.md"],
     ["https://github.com/exemplo/projeto", "Vue.js"],
     ["https://github.com/exemplo/projeto", "Documentação do example.org"],
-  ])("does not treat an ordinary anchor label as an address: %s (%s)", (url, text) => {
+  ])("FP-01: does not treat an ordinary anchor label as an address: %s (%s)", (url, text) => {
     expect(analyzeLink(url, text).verdict).toBe("safe");
   });
 
@@ -90,11 +90,40 @@ describe("analyzeLink", () => {
     "www.example.org/path",
     "example.org/path",
     "example.org:8443",
-  ])("still reports an explicit address that differs from its destination: %s", (text) => {
+  ])("FP-01: still reports an explicit address that differs from its destination: %s", (text) => {
     expect(analyzeLink("https://example.net/", text).reasons.join(" ")).toContain("mismatch");
   });
 
-  it("does not flag matching link text and destination", () => {
+  it.each([
+    "Acesse paypal.com para confirmar",
+    "Clique: www.itau.com.br",
+    "Banco do Brasil - bb.com.br",
+    "paypal.com →",
+    "(paypal.com)",
+    "paypal.com!",
+    "paypal.com.",
+    "🔒 paypal.com",
+    "https://paypal.com, entre agora",
+    "Confira www.example.net e www.example.org",
+    "Acesse https://example.org/docs",
+  ])("FP-01: compara endereços exibidos com contexto ou pontuação: %s", (text) => {
+    expect(analyzeLink("https://www.example.net/", text).reasons.join(" ")).toContain("mismatch");
+  });
+
+  it.each(["README.md", "main.py", "script.sh"])(
+    "FP-01: não confunde o arquivo %s com endereço",
+    (text) => {
+      expect(analyzeLink("https://github.com/exemplo/projeto", text).verdict).toBe("safe");
+    },
+  );
+
+  it("FP-01: preserva a regra para um endereço explícito que lembra um arquivo", () => {
+    expect(analyzeLink("https://example.net/", "https://readme.md/").reasons.join(" ")).toContain(
+      "mismatch",
+    );
+  });
+
+  it("FP-01: does not flag matching link text and destination", () => {
     const result = analyzeLink("https://www.github.com/", "www.github.com");
     expect(result.reasons.some((r) => r.includes("mismatch"))).toBe(false);
   });

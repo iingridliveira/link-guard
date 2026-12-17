@@ -4,6 +4,11 @@
 **Donos:** site e regras — Ingrid; backend — Samuel. Contrato em [`api.md`](api.md).
 **Fluxo central:** colar a mensagem (ou só o link) → ver o veredito explicado → saber o que fazer.
 
+## Critério do texto visível na extensão
+
+- **FP-01:** Quando o texto visível de um link exibir um endereço com sufixo ICANN reconhecido, o analyzer deve sinalizar divergência se o destino não corresponder ao domínio exibido. Dentro de uma frase, somente endereços com `http://`, `https://` ou `www.` e domínios oficiais do catálogo contam. Pontuação ao redor do endereço não impede a comparação, e um candidato compatível não elimina a verificação dos demais.
+- **FP-01 (controle negativo):** Se o texto contiver apenas nomes de tecnologias com sufixo inexistente, nomes de arquivo convencionais como `README.md` ou nomes isolados terminados em `.py` ou `.sh` sem indicação explícita de URL, então o analyzer não deve sinalizar divergência por esse texto. As demais regras continuam valendo.
+
 ## Critérios de aceite
 
 | ID    | Critério (EARS)                                                                                                                                                                                                                                                                                   |

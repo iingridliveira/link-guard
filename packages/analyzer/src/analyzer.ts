@@ -289,22 +289,41 @@ function decodeHostnameLabels(hostname: string): string {
     .join(".");
 }
 
-/** Recognizes address labels, not domain-like words inside ordinary link text. */
-function extractDomainFromText(text: string): string | null {
-  const label = text.trim();
-  if (!label || /[\s\\]/u.test(label)) return null;
+/** Finds the first credible displayed host that disagrees with the actual destination. */
+function findDisplayedMismatch(text: string, destination: string): string | undefined {
+  // Treat common prose delimiters as separators, not part of an address.
+  const tokens = text.split(/[\s,;!()[\]{}<>"“”'‘’→]+/u).filter(Boolean);
+  for (const token of tokens) {
+    const label = token.replace(/\.+$/u, "");
+    if (!label || label.includes("\\")) continue;
 
-  const hasScheme = /^https?:\/\//i.test(label);
-  const authority = label.split(/[/?#]/u, 1)[0] ?? "";
-  if (!hasScheme && !/^[\p{L}\p{M}\p{N}.-]+(?::\d+)?$/u.test(authority)) return null;
+    const hasScheme = /^https?:\/\//i.test(label);
+    const explicit = hasScheme || /^www\./i.test(label);
+    const authority = label.split(/[/?#]/u, 1)[0] ?? "";
+    if (!hasScheme && !/^[\p{L}\p{M}\p{N}.-]+(?::\d+)?$/u.test(authority)) continue;
 
-  try {
-    const hostname = normalizeHostname(new URL(hasScheme ? label : `https://${label}`).hostname);
+    let hostname: string;
+    try {
+      hostname = normalizeHostname(new URL(hasScheme ? label : `https://${label}`).hostname);
+    } catch {
+      continue;
+    }
     const { isIcann, domain } = parse(hostname);
-    return isIcann && domain ? hostname : null;
-  } catch {
-    return null;
+    if (!isIcann || !domain) continue;
+    const official = isOfficialHostname(hostname);
+    if (!explicit && !official) {
+      if (tokens.length > 1) continue;
+      const bareHost = normalizeHostname(label) === hostname;
+      if (
+        bareHost &&
+        /^(?:(?:readme|changelog|contributing|license)\.md|[^.]+\.(?:py|sh))$/i.test(hostname)
+      ) {
+        continue;
+      }
+    }
+    if (hostname !== destination && !destination.endsWith(`.${hostname}`)) return hostname;
   }
+  return undefined;
 }
 
 function addReason(
@@ -514,8 +533,8 @@ export function analyzeLink(rawUrl: string, linkText?: string): LinkAnalysisResu
   }
 
   if (linkText) {
-    const textDomain = extractDomainFromText(linkText);
-    if (textDomain && textDomain !== hostname && !hostname.endsWith(`.${textDomain}`)) {
+    const textDomain = findDisplayedMismatch(linkText, hostname);
+    if (textDomain) {
       addReason(
         reasons,
         score,
