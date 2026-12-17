@@ -71,6 +71,29 @@ describe("analyzeLink", () => {
     expect(result.reasons.some((r) => r.includes("mismatch"))).toBe(true);
   });
 
+  it.each([
+    [
+      "https://www.linkedin.com/in/exemplo/",
+      "Desenvolvedor Full-Stack | React • Node.js • TypeScript",
+    ],
+    ["https://github.com/exemplo/projeto", "Abrir README.md"],
+    ["https://github.com/exemplo/projeto", "Vue.js"],
+    ["https://github.com/exemplo/projeto", "Documentação do example.org"],
+  ])("does not treat an ordinary anchor label as an address: %s (%s)", (url, text) => {
+    expect(analyzeLink(url, text).verdict).toBe("safe");
+  });
+
+  it.each([
+    "example.org",
+    " www.example.org ",
+    "https://example.org/path",
+    "www.example.org/path",
+    "example.org/path",
+    "example.org:8443",
+  ])("still reports an explicit address that differs from its destination: %s", (text) => {
+    expect(analyzeLink("https://example.net/", text).reasons.join(" ")).toContain("mismatch");
+  });
+
   it("does not flag matching link text and destination", () => {
     const result = analyzeLink("https://www.github.com/", "www.github.com");
     expect(result.reasons.some((r) => r.includes("mismatch"))).toBe(false);

@@ -4,7 +4,7 @@
  * in plain Node and reusable from the content script, background worker, and popup.
  */
 
-import { getDomain, getDomainWithoutSuffix, getPublicSuffix, getSubdomain } from "tldts";
+import { getDomain, getDomainWithoutSuffix, getPublicSuffix, getSubdomain, parse } from "tldts";
 import catalogo from "../../../data/brands.json" with { type: "json" };
 
 export type Verdict = "safe" | "suspicious" | "dangerous";
@@ -289,10 +289,22 @@ function decodeHostnameLabels(hostname: string): string {
     .join(".");
 }
 
-/** Extracts a bare domain-looking token from arbitrary link text, if present. */
+/** Recognizes address labels, not domain-like words inside ordinary link text. */
 function extractDomainFromText(text: string): string | null {
-  const match = text.match(/\b([a-z0-9-]+\.)+[a-z]{2,}\b/i);
-  return match ? match[0].toLowerCase() : null;
+  const label = text.trim();
+  if (!label || /[\s\\]/u.test(label)) return null;
+
+  const hasScheme = /^https?:\/\//i.test(label);
+  const authority = label.split(/[/?#]/u, 1)[0] ?? "";
+  if (!hasScheme && !/^[\p{L}\p{M}\p{N}.-]+(?::\d+)?$/u.test(authority)) return null;
+
+  try {
+    const hostname = normalizeHostname(new URL(hasScheme ? label : `https://${label}`).hostname);
+    const { isIcann, domain } = parse(hostname);
+    return isIcann && domain ? hostname : null;
+  } catch {
+    return null;
+  }
 }
 
 function addReason(
