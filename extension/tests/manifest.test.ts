@@ -12,7 +12,8 @@ describe("permissão de host mínima", () => {
   it("I6: host_permissions tem só a origem da API, nada de <all_urls> nem curinga", () => {
     const manifest = gerarManifest(base, "https://link-guard-backend.onrender.com");
     expect(manifest.host_permissions).toEqual(["https://link-guard-backend.onrender.com/*"]);
-    expect(manifest.permissions).toEqual(["activeTab", "scripting", "storage"]);
+    // "scripting" ficou de fora: os scripts são declarados no manifest e nada chama chrome.scripting.
+    expect(manifest.permissions).toEqual(["activeTab", "storage"]);
   });
 
   it("I6: a URL de produção é a do backend no Render, em https", () => {

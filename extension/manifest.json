@@ -9,7 +9,7 @@
     "48": "icons/icone-48.png",
     "128": "icons/icone-128.png"
   },
-  "permissions": ["activeTab", "scripting", "storage"],
+  "permissions": ["activeTab", "storage"],
   "background": {
     "service_worker": "background.js"
   },
