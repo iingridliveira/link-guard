@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { LlmFalso, type RespostaRoteirizada } from "../../src/agent/llm/falso.js";
+import { analisarUrl } from "../../src/agent/tools/analisar_url.js";
 import { executarAgente, type OpcoesAgente } from "../../src/agent/loop.js";
 import type { ResultadoAnalise } from "../../src/agent/porta.js";
 import type {
@@ -541,12 +542,27 @@ describe("evidência da URL principal (AG-16)", () => {
     expect(r.veredito).toEqual(SEGURO);
   });
 
-  it("AG-16: URL equivalente (host em maiúsculas) vale como a principal", async () => {
-    const { opcoes } = montar([
-      chamar("analisar_url", { url: "https://BB-PIX.example/login" }),
-      veredito(SEGURO),
-    ]);
-    expect((await executarAgente(PEDIDO, opcoes)).veredito).toEqual(SEGURO);
+  it.each(["https://BB-PIX.example/login", "https://bb-pix.example/login.", `${PEDIDO.url})`])(
+    "AG-16: %s vale como a URL principal",
+    async (url) => {
+      const { opcoes } = montar([chamar("analisar_url", { url }), veredito(SEGURO)]);
+      expect((await executarAgente(PEDIDO, opcoes)).veredito).toEqual(SEGURO);
+    },
+  );
+
+  it("AG-16: URL sem esquema falha na tool real; o pedido de verificação traz o endereço certo", async () => {
+    const { opcoes } = montar(
+      [
+        chamar("analisar_url", { url: "bb-pix.example/login" }, "c1"),
+        veredito(SEGURO, "v1"),
+        chamar("analisar_url", { url: PEDIDO.url }, "c2"),
+        veredito(SEGURO, "v2"),
+      ],
+      { tools: [analisarUrl] },
+    );
+    const r = await executarAgente(PEDIDO, opcoes);
+    expect(r.tool_calls.map((c) => c.ok)).toEqual([false, false, true, true]);
+    expect(r.veredito).toEqual(SEGURO);
   });
 
   it("AG-16: alerta sem evidência é mantido, com confiança de no máximo 0,5", async () => {

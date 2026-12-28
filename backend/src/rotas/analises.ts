@@ -1,5 +1,5 @@
 import { extractUrls } from "@link-guard/analyzer";
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyBaseLogger, FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { AnalisadorIndisponivel, type Analisador, type ResultadoAnalise } from "../agent/porta.js";
 import { VereditoSchema } from "../agent/tools/registrar_veredito.js";
@@ -73,7 +73,11 @@ const IdSchema = z.uuid();
  * Espera `reserva` por até `ms`. Se ela chegar depois, é devolvida na hora: ninguém mais vai usá-la, e
  * presa ela contaria no teto diário para sempre.
  */
-async function dentroDoPrazo(reserva: Promise<() => void>, ms: number): Promise<() => void> {
+async function dentroDoPrazo(
+  log: FastifyBaseLogger,
+  reserva: Promise<() => void>,
+  ms: number,
+): Promise<() => void> {
   let timer: NodeJS.Timeout | undefined;
   let desistiu = false;
   void reserva.then(
@@ -85,7 +89,8 @@ async function dentroDoPrazo(reserva: Promise<() => void>, ms: number): Promise<
   const limite = new Promise<never>((_, rejeitar) => {
     timer = setTimeout(() => {
       desistiu = true;
-      rejeitar(new Error("tempo esgotado"));
+      log.warn({ etapa: "limite_diario" }, "pedido passou do prazo antes da análise");
+      rejeitar(new ErroApi(503, "LLM_INDISPONIVEL")); // API-06: o pedido passou do prazo
     }, ms);
   });
   try {
@@ -118,7 +123,7 @@ export function registrarRotasAnalises(app: FastifyInstance, deps: DepsAnalises)
     const limitador = deps.limitador;
     const liberar = limitador
       ? await comBanco(req.log, "verificar_limite", () =>
-          dentroDoPrazo(limitador.verificar(clienteId, req.ip), timeoutMs),
+          dentroDoPrazo(req.log, limitador.verificar(clienteId, req.ip), timeoutMs),
         )
       : () => {};
     try {

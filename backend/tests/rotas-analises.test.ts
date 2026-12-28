@@ -416,7 +416,7 @@ describe("POST /api/analises", () => {
     });
     const res = await post(app, randomUUID(), { texto: TEXTO });
     expect(res.statusCode).toBe(503);
-    expect(ErroSchema.parse(res.json()).erro.codigo).toBe("BANCO_INDISPONIVEL");
+    expect(ErroSchema.parse(res.json()).erro.codigo).toBe("LLM_INDISPONIVEL");
     expect(analisador.chamadas).toBe(0);
     responder(liberar); // o banco responde tarde demais
     await vi.waitFor(() => expect(liberar).toHaveBeenCalledTimes(1));

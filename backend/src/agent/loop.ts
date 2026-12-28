@@ -1,3 +1,4 @@
+import { extractUrls } from "@link-guard/analyzer";
 import { z } from "zod";
 import type { ToolCall, Veredito } from "../db/repositorio.js";
 import { custoUsd } from "./llm/precos.js";
@@ -302,12 +303,16 @@ function mensagemInicial(entrada: EntradaAgente): string {
   ].join("\n\n");
 }
 
-/** AG-16: a tool recebeu a URL principal? Compara normalizado (barra final, maiúsculas do host). */
+/**
+ * AG-16: a tool recebeu a URL principal? Compara como o analyzer a extrai do texto: pontuação final colada,
+ * barra final e maiúsculas do host não contam como diferença.
+ */
 function mesmaUrl(argumentos: unknown, principal: string): boolean {
   if (typeof argumentos !== "object" || argumentos === null || !("url" in argumentos)) return false;
   const { url } = argumentos;
-  if (typeof url !== "string" || !URL.canParse(url) || !URL.canParse(principal)) return false;
-  return new URL(url).href === new URL(principal).href;
+  if (typeof url !== "string" || !URL.canParse(principal)) return false;
+  const [limpa] = extractUrls(url);
+  return limpa !== undefined && new URL(limpa).href === new URL(principal).href;
 }
 
 /** AG-16: sem evidência, a confiança do modelo não passa do teto que o prompt já pede. */
