@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { criarApiHttp, obterClienteId } from "../src/api/cliente";
+import { criarApiHttp, obterClienteId, TEMPO_LIMITE_ANALISE_MS } from "../src/api/cliente";
 import { escolherApi } from "../src/api";
 import { criarApiSimulada } from "../src/api/simulada";
 import { ErroApi, podeTentarDeNovo, type Analise } from "../src/api/tipos";
@@ -101,6 +101,11 @@ describe("cliente HTTP da API", () => {
       { ...ANALISE, veredito: { ...ANALISE.veredito, classificacao: "talvez" } },
     ],
     ["corpo que não é objeto", "ok"],
+    ["url_analisada que não é texto", { ...ANALISE, url_analisada: {} }],
+    ["texto que não é texto nem null", { ...ANALISE, texto: [] }],
+    ["criada_em ausente", { ...ANALISE, criada_em: undefined }],
+    ["outras_urls negativo", { ...ANALISE, outras_urls: -1 }],
+    ["custo que não é número", { ...ANALISE, custo_usd: "0" }],
   ])(
     "sucesso fora do formato Analise (%s) vira ERRO_INTERNO, sem quebrar a tela",
     async (_, corpo) => {
@@ -114,6 +119,44 @@ describe("cliente HTTP da API", () => {
       expect((erro as ErroApi).mensagem).toMatch(/algo deu errado/i);
     },
   );
+
+  /** fetch que nunca responde e só termina quando o sinal aborta. */
+  function fetchPendente() {
+    return vi.fn<typeof fetch>(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(new DOMException("aborted", "AbortError")),
+          );
+        }),
+    );
+  }
+
+  it("servidor que não responde: desiste no prazo, sem reenviar, e aponta o histórico", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchFalso = fetchPendente();
+      const pedido = criarApiHttp("http://api.teste", fetchFalso)
+        .criarAnalise("https://x.com")
+        .catch((e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(TEMPO_LIMITE_ANALISE_MS);
+      const erro = await pedido;
+      expect(erro).toMatchObject({ status: 0, codigo: "SEM_CONEXAO" });
+      expect((erro as ErroApi).mensagem).toMatch(/histórico/);
+      expect(fetchFalso).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("cancelamento de quem chamou não vira erro de conexão", async () => {
+    const controle = new AbortController();
+    const pedido = criarApiHttp("http://api.teste", fetchPendente())
+      .criarAnalise("https://x.com", controle.signal)
+      .catch((e: unknown) => e);
+    controle.abort();
+    expect(await pedido).not.toBeInstanceOf(ErroApi);
+  });
 
   it("falha de rede vira SEM_CONEXAO, que permite tentar de novo", async () => {
     const fetchFalso = vi.fn<typeof fetch>().mockRejectedValue(new TypeError("Failed to fetch"));
@@ -209,5 +252,17 @@ describe("escolherApi", () => {
     );
     expect(fetchEspiao.mock.calls[0][0]).toBe("https://api.exemplo/api/analises");
     fetchEspiao.mockRestore();
+  });
+});
+
+describe("AL-08: limite em pontos de código, como na API", () => {
+  it("AL-08: 5.000 caracteres com emoji passam; um a mais é recusado", async () => {
+    const api = criarApiSimulada({ atrasoMs: 0, cenario: "vazio" });
+    const url = "https://example.org/ ";
+    const noLimite = url + "\u{1F680}".repeat(5000 - url.length);
+    await expect(api.criarAnalise(noLimite)).resolves.toBeDefined();
+    await expect(api.criarAnalise(noLimite + "a")).rejects.toMatchObject({
+      codigo: "TEXTO_LONGO",
+    });
   });
 });

@@ -1,5 +1,6 @@
 import {
   ErroApi,
+  MENSAGEM_DEMOROU,
   MENSAGEM_GENERICA,
   MENSAGEM_SEM_CONEXAO,
   type AlertaMural,
@@ -69,9 +70,23 @@ function ehObjeto(valor: unknown): valor is Record<string, unknown> {
   return typeof valor === "object" && valor !== null;
 }
 
-/** Confere o que a tela usa de `Analise`: um corpo fora do formato não pode derrubar o render. */
+function ehNumero(valor: unknown): valor is number {
+  return typeof valor === "number" && Number.isFinite(valor);
+}
+
+/** Confere o que as telas usam de `Analise`: um corpo fora do formato não pode derrubar o render. */
 function ehAnalise(valor: unknown): valor is Analise {
   if (!ehObjeto(valor) || typeof valor.id !== "string" || !ehObjeto(valor.veredito)) return false;
+  if (typeof valor.url_analisada !== "string" || typeof valor.criada_em !== "string") return false;
+  if (valor.texto !== null && typeof valor.texto !== "string") return false;
+  const numeros = [
+    valor.outras_urls,
+    valor.latencia_ms,
+    valor.tokens_entrada,
+    valor.tokens_saida,
+    valor.custo_usd,
+  ];
+  if (!numeros.every((n) => ehNumero(n) && n >= 0)) return false;
   const v = valor.veredito;
   return (
     CLASSIFICACOES.has(v.classificacao) &&
@@ -150,6 +165,12 @@ async function erroDaResposta(resposta: Response): Promise<ErroApi> {
   return new ErroApi(resposta.status, "ERRO_INTERNO", MENSAGEM_GENERICA, retryAfter);
 }
 
+/**
+ * Teto da espera por uma análise. A API corta em 20 s (API-06), mas o Render gratuito hiberna e leva
+ * cerca de 1 min para acordar: um teto menor derrubaria a primeira análise do dia.
+ */
+export const TEMPO_LIMITE_ANALISE_MS = 90_000;
+
 const ERRO_DE_FORMATO = () => new ErroApi(500, "ERRO_INTERNO", MENSAGEM_GENERICA);
 
 export function criarApiHttp(baseUrl: string, fetchFn: typeof fetch = fetch): ApiSite {
@@ -188,12 +209,32 @@ export function criarApiHttp(baseUrl: string, fetchFn: typeof fetch = fetch): Ap
 
   return {
     async criarAnalise(texto, signal) {
-      const r = await requisitar(
-        "/api/analises",
-        { method: "POST", body: JSON.stringify({ texto }) },
-        signal,
-      );
-      return lerJson(r, ehAnalise);
+      // Sem AbortSignal.any: navegadores de celular mais antigos não têm.
+      const prazo = new AbortController();
+      let demorou = false;
+      const cancelar = () => prazo.abort(signal?.reason);
+      if (signal?.aborted) cancelar();
+      signal?.addEventListener("abort", cancelar, { once: true });
+      const timer = setTimeout(() => {
+        demorou = true;
+        prazo.abort();
+      }, TEMPO_LIMITE_ANALISE_MS);
+      try {
+        const r = await requisitar(
+          "/api/analises",
+          { method: "POST", body: JSON.stringify({ texto }) },
+          prazo.signal,
+        );
+        return await lerJson(r, ehAnalise);
+      } catch (err) {
+        if (signal?.aborted) throw err;
+        // Sem repetição automática: o servidor pode ter concluído e gravado a análise.
+        if (demorou) throw new ErroApi(0, "SEM_CONEXAO", MENSAGEM_DEMOROU);
+        throw err;
+      } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", cancelar);
+      }
     },
     async listarAnalises(signal) {
       const r = await requisitar("/api/analises", { method: "GET" }, signal);

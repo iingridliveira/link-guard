@@ -117,5 +117,14 @@ export function podeTentarDeNovo(codigo: string): boolean {
 }
 
 export const MENSAGEM_GENERICA = "Algo deu errado do nosso lado. Tente de novo em instantes.";
+export const MENSAGEM_DEMOROU =
+  "O servidor demorou demais para responder. Antes de tentar de novo, veja no histórico se a análise terminou.";
+
+/** AL-08: o limite vale em pontos de código, como na API; `length` contaria um emoji como dois. */
+export const LIMITE_TEXTO = 5000;
+export function contarCaracteres(texto: string): number {
+  return [...texto].length;
+}
+
 export const MENSAGEM_SEM_CONEXAO =
   "Não conseguimos falar com o servidor. Confira sua internet e tente de novo.";
