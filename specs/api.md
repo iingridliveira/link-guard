@@ -25,12 +25,13 @@ API-04 a API-11 são decisões do Samuel em resposta à revisão do PR #2 (Ingri
 | API-10 | Se um mesmo IP pedir mais de `LIMITE_POR_IP_MIN` análises (`POST /api/analises`, padrão 20) em um minuto, qualquer que seja o `X-Cliente-Id`, ou se o total de análises do dia passar de `TETO_DIARIO` (padrão 1000, todos os clientes), então o backend deve responder `429 LIMITE_EXCEDIDO` com `Retry-After` (em segundos) sem chamar o LLM.                              | Teste de rota em `backend/tests/` com env reduzida: pedidos do mesmo IP com um `X-Cliente-Id` novo a cada vez recebem `429` com `Retry-After` após o limite; com o teto diário atingido, outro IP recebe `429`; o LLM falso não é chamado                                                              | S2              |
 | API-11 | Quando uma análise tiver mais de `RETENCAO_TEXTO_DIAS` dias (padrão 30), o backend deve gravar `texto = null` nela, mantendo `url_analisada`, `outras_urls`, `veredito` e os tool calls; as rotas devem devolver `texto: null` para essas análises (ADR-0001).                                                                                                               | Teste em `backend/tests/` da rotina de limpeza (job que roda `UPDATE analises SET texto = NULL WHERE criada_em < now() - RETENCAO_TEXTO_DIAS`): com relógio simulado, análise antiga fica com `texto` nulo e `veredito` igual; análise recente não muda; `GET /api/analises/:id` devolve `texto: null` | S2              |
 
-### Demora na análise pelo site (complementa a API-08)
+### API-13 — Demora na análise pelo site (complementa a API-08)
 
 O site desiste do `POST /api/analises` depois de 90 s e mostra o código `DEMOROU`, gerado só no cliente, como o
 `SEM_CONEXAO`. Ele não oferece nova tentativa: o servidor pode ter gravado a análise, então a mensagem aponta o histórico.
+Reenviar o mesmo texto depois de uma demora, ou de um envio cancelado por edição, pede uma confirmação antes.
 São 90 s, e não os 20 s da API-06, porque o Render gratuito hiberna e o tempo de acordar vem antes de a API receber o pedido.
-Verificado em `web/tests/api.test.ts` e `web/tests/erro-analise.test.tsx`.
+Verificado em `web/tests/api.test.ts`, `web/tests/erro-analise.test.tsx` e `web/tests/tela-analise.test.tsx`.
 
 ## Limitações aceitas
 

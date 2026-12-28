@@ -5,6 +5,7 @@ import { App } from "../src/App";
 import { criarApiSimulada } from "../src/api/simulada";
 import type { ApiAnalises } from "../src/api/tipos";
 import { OutrosLinks } from "../src/componentes/OutrosLinks";
+import { TelaAjuda } from "../src/componentes/TelaAjuda";
 
 afterEach(() => {
   window.location.hash = "";
@@ -32,6 +33,19 @@ describe("AL-12: já caí no golpe", () => {
     expect(within(caso).getByText(/devolução não é garantida/i)).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     for (const chamada of Object.values(api)) expect(chamada).not.toHaveBeenCalled();
+  });
+});
+
+describe("AL-12: cada situação tem sua orientação", () => {
+  it.each([
+    ["Passei senha ou código", /troque a senha/i],
+    ["Passei os dados do cartão", /o MED não vale para cartão/i],
+    ["Instalei um aplicativo", /desligue o wi-fi/i],
+    ["Só cliquei no link", /não informe dados nem instale nada/i],
+  ])("AL-12: %s", (titulo, orientacao) => {
+    render(<TelaAjuda />);
+    const caso = screen.getByRole("region", { name: titulo });
+    expect(within(caso).getByText(orientacao)).toBeInTheDocument();
   });
 });
 
