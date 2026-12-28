@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import {
   criarClienteIa,
+  criarObtentorDeClienteId,
   obterClienteId,
   podeTentarDeNovo,
   ErroApi,
@@ -35,6 +36,33 @@ function resposta(status: number, corpo: unknown, headers: Record<string, string
     headers: { "Content-Type": "application/json", ...headers },
   });
 }
+
+describe("HI-05: primeiros pedidos simultâneos", () => {
+  function armazenamentoVazio() {
+    const itens = new Map<string, string>();
+    return {
+      get: vi.fn(async (chave: string) => itens.get(chave)),
+      set: vi.fn(async (chave: string, valor: string) => void itens.set(chave, valor)),
+    };
+  }
+
+  it("HI-05: dois pedidos ao mesmo tempo usam o mesmo id, gravado uma vez", async () => {
+    const armazenamento = armazenamentoVazio();
+    const obter = criarObtentorDeClienteId(armazenamento);
+    const [a, b] = await Promise.all([obter(), obter()]);
+    expect(a).toBe(b);
+    expect(armazenamento.set).toHaveBeenCalledTimes(1);
+    expect(await obter()).toBe(a);
+  });
+
+  it("HI-05: falha do armazenamento não fica presa para o pedido seguinte", async () => {
+    const armazenamento = armazenamentoVazio();
+    armazenamento.get.mockRejectedValueOnce(new Error("indisponível"));
+    const obter = criarObtentorDeClienteId(armazenamento);
+    await expect(obter()).rejects.toThrow("indisponível");
+    await expect(obter()).resolves.toMatch(/^[0-9a-f-]{36}$/);
+  });
+});
 
 describe("cliente da IA na extensão", () => {
   it("API-05: envia o link como `texto` no POST /api/analises com o X-Cliente-Id", async () => {

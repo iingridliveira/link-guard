@@ -3,7 +3,7 @@
  * - mantém o badge com o número de links suspeitos/perigosos da aba;
  * - é o único lugar que chama a API do Link Guard (ADR-0003, opção A), a pedido do popup.
  */
-import { criarClienteIa, obterClienteId, type ArmazenamentoChaves } from "./api";
+import { criarClienteIa, criarObtentorDeClienteId, type ArmazenamentoChaves } from "./api";
 import { ehPedidoAnaliseIa, responderPedido } from "./mensagens-ia";
 
 const armazenamento: ArmazenamentoChaves = {
@@ -18,7 +18,7 @@ const armazenamento: ArmazenamentoChaves = {
 };
 
 const cliente = criarClienteIa(__LINK_GUARD_API_URL__, {
-  obterClienteId: () => obterClienteId(armazenamento),
+  obterClienteId: criarObtentorDeClienteId(armazenamento),
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {

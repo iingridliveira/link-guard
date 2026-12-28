@@ -163,6 +163,24 @@ describe("escaneamento da página (content script)", () => {
     expect(urls(escanear(document))).toEqual([OUTRO_GOLPE]);
   });
 
+  it("I6: link dentro de SVG é analisado e não interrompe a varredura dos outros", () => {
+    document.body.innerHTML = `<svg><a href="${GOLPE}"><text>Pix</text></a></svg><a href="${OUTRO_GOLPE}">x</a>`;
+    const analisar = vi.fn(analyzeLink);
+    expect(urls(criarEscaneador(analisar)(document))).toEqual([GOLPE, OUTRO_GOLPE]);
+    expect(analisar.mock.calls.map(([href]) => typeof href)).toEqual(["string", "string"]);
+  });
+
+  it("I6: href relativo é resolvido pela página e endereço malformado não derruba a varredura", () => {
+    document.body.innerHTML = `<a href="/conta">a</a><a href="http://[">b</a><a href="tel:190">c</a><a href="${GOLPE}">d</a>`;
+    const analisar = vi.fn(analyzeLink);
+    expect(urls(criarEscaneador(analisar)(document))).toContain(GOLPE);
+    expect(analisar.mock.calls.map(([href]) => href)).toEqual([
+      new URL("/conta", document.baseURI).href,
+      "http://[",
+      GOLPE,
+    ]);
+  });
+
   it("I6: ignora javascript: e mailto:", () => {
     pagina("javascript:void(0)", "mailto:alguem@example.com");
     expect(criarEscaneador()(document)).toEqual([]);
@@ -202,6 +220,20 @@ describe("observação da página (atualiza destaque e badge sem abrir o popup)"
     if (link) mudar(link);
     await assentar();
     expect(aoMudar).toHaveBeenCalledTimes(1);
+    observador.disconnect();
+  });
+
+  it("I6: página que nunca para de mudar é reescaneada durante a sequência, não só no fim", async () => {
+    const aoMudar = vi.fn();
+    const observador = observarMudancas(document.documentElement, aoMudar, 100);
+    const [link] = links();
+    for (let i = 0; i < 16; i++) {
+      if (link) link.textContent = String(i);
+      await Promise.resolve();
+      vi.advanceTimersByTime(30);
+    }
+    expect(aoMudar.mock.calls.length).toBeGreaterThanOrEqual(3);
+    expect(aoMudar.mock.calls.length).toBeLessThanOrEqual(5);
     observador.disconnect();
   });
 
