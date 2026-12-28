@@ -1,8 +1,11 @@
 /// <reference types="vitest/config" />
+import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 export default defineConfig({
+  // O .env fica na raiz do repositório; só variáveis VITE_ chegam ao navegador.
+  envDir: fileURLToPath(new URL("..", import.meta.url)),
   plugins: [react()],
   server: { port: 5173 },
   test: {
