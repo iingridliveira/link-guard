@@ -292,24 +292,29 @@ function decodeHostnameLabels(hostname: string): string {
 /** Zero-width characters, soft hyphens and similar: the reader sees the text without them. */
 const INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}]+/gu;
 
+/** Dots that browsers accept as "." in a host name (UTS #46). */
+const FULL_WIDTH_DOT = /[\u3002\uff0e\uff61]/gu;
+
 /**
  * Finds the first credible displayed host that disagrees with the actual destination.
  * Reads the text as a person sees it (invisible characters removed) and also with those characters
  * as separators, so they can neither split a domain nor glue it to the next word.
  */
 function findDisplayedMismatch(text: string, destination: string): string | undefined {
-  const visible = text.replace(INVISIBLE, "");
+  const readable = text.replace(FULL_WIDTH_DOT, ".");
+  const visible = readable.replace(INVISIBLE, "");
   const found = findMismatchInTokens(visible, destination);
-  if (found !== undefined || visible === text) return found;
-  return findMismatchInTokens(text.replace(INVISIBLE, " "), destination);
+  if (found !== undefined || visible === readable) return found;
+  return findMismatchInTokens(readable.replace(INVISIBLE, " "), destination);
 }
 
 function findMismatchInTokens(text: string, destination: string): string | undefined {
   // Unicode prose delimiters, except punctuation that can be internal to a URL.
   const tokens = text.split(/(?:\s|(?![./:%?#@\\-])[\p{P}\p{S}])+/u).filter(Boolean);
   for (const token of tokens) {
-    const label = token.replace(/^[.:]+|(?<=[^.:])[.:]+$/gu, "");
-    if (!label || label.includes("\\")) continue;
+    // Browsers read "\" as "/" in http(s) addresses, so it cannot be used to hide the host.
+    const label = token.replace(/\\/g, "/").replace(/^[.:]+|(?<=[^.:])[.:]+$/gu, "");
+    if (!label) continue;
 
     const hasScheme = /^https?:\/\//i.test(label);
     const explicit = hasScheme || /^www\./i.test(label);

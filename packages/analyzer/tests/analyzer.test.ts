@@ -147,6 +147,28 @@ describe("analyzeLink", () => {
     },
   );
 
+  it.each([
+    "www.paypal.com\\login",
+    "https://paypal.com\\login",
+    "paypal.com\\",
+    "paypal\u3002com",
+    "paypal\uff0ecom",
+  ])(
+    "FP-01: barra invertida e ponto de largura total contam como no navegador (caso %#)",
+    (text) => {
+      expect(analyzeLink("https://www.example.net/", text).reasons.join(" ")).toContain(
+        "paypal.com",
+      );
+    },
+  );
+
+  it.each(["C:\\projetos\\app.py", "src\\README.md"])(
+    "FP-01: caminho de arquivo do Windows não é endereço: %s",
+    (text) => {
+      expect(analyzeLink("https://www.example.net/", text).reasons).toEqual([]);
+    },
+  );
+
   it("does not flag matching link text and destination", () => {
     const result = analyzeLink("https://www.github.com/", "www.github.com");
     expect(result.reasons.some((r) => r.includes("mismatch"))).toBe(false);
