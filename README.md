@@ -5,9 +5,7 @@ Todo dia, ataques de phishing escondem seu verdadeiro destino atrás de links qu
 Agora o Link Guard também tem um **site** onde qualquer pessoa cola uma mensagem suspeita (WhatsApp, SMS, e-mail) e um **agente de IA**
 explica, em linguagem simples, se o link é golpe, por quê e o que fazer.
 
-**Produto no ar:** [PREENCHER URL] · **Vídeo de pitch:** [PREENCHER] · Projeto final da Especialização em Desenvolvimento com IA — Programadores do Amanhã
-
-![Demonstração](docs/midia/demo.gif) <!-- I6 -->
+**Produto no ar:** [link-guard-eta.vercel.app](https://link-guard-eta.vercel.app/) · Projeto final da Especialização em Desenvolvimento com IA — Programadores do Amanhã
 
 ## Equipe e quem fez o quê
 
@@ -17,7 +15,7 @@ explica, em linguagem simples, se o link é golpe, por quê e o que fazer.
 | Extensão de navegador                                          | **Ingrid Oliveira**                                                        | versão inicial, I1, I6 |
 | Site: análise, histórico, mural; e2e                           | **Ingrid Oliveira**                                                        | I3, I4, I5, I7         |
 | Evidência da dor e specs do usuário                            | **Ingrid Oliveira** (entrevistas com o Samuel)                             | I0                     |
-| Harness: Husky, CI, revisão por agente, proteção da main       | **Samuel** ([PREENCHER usuário])                                           | S0                     |
+| Harness: Husky, CI, revisão por agente, proteção da main       | **Samuel Kepler** ([@Samuel-Kepler](https://github.com/Samuel-Kepler))     | S0                     |
 | Backend, banco e deploy do backend                             | **Samuel**                                                                 | S2, S6                 |
 | Agente: loop, tools, prompts, evals, teste de prompt injection | **Samuel**                                                                 | S1, S3, S4, S5         |
 | README, vídeo de pitch                                         | os dois                                                                    | —                      |
@@ -26,9 +24,14 @@ Cada PR é revisado pela outra pessoa da dupla e por um agente de revisão no CI
 
 ## 1. Problema
 
-- **Quem tem a dor:** [PREENCHER — ver `docs/dor/README.md`]
-- **Como confirmamos:** [PREENCHER — entrevista, prints, formulário]
-- **Quanto custa hoje:** [PREENCHER — tempo ou dinheiro]
+- **Quem tem a dor:** quem recebe links de golpe, principalmente pelo WhatsApp, e não tem a quem perguntar na hora; e a pessoa da
+  família que os outros procuram para conferir.
+- **Como confirmamos:** uma entrevista (com o Samuel, integrante da dupla), um formulário com 3 respostas e o print de uma vaga
+  suspeita. A amostra é pequena e não permite estimar a demanda.
+- **Quanto custa hoje:** quem respondeu leva de 1 a 10 minutos por mensagem. Há um relato de perda de cerca de R$ 100 para um número
+  clonado de loja de gás.
+
+Detalhes, limitações e dados nacionais com fonte: [`docs/dor/README.md`](docs/dor/README.md).
 
 ## 2. Solução
 
@@ -43,8 +46,8 @@ Cada PR é revisado pela outra pessoa da dupla e por um agente de revisão no CI
   - excesso de subdomínios;
   - typosquatting e personificação de marcas conhecidas (ex.: `paypa1.com`, `paypal-seguro.com`);
   - divergência entre o texto exibido do link e o destino real.
-- Destaca visualmente (borda + tooltip) os links suspeitos ou perigosos diretamente na página.
-- Mostra um resumo no popup da extensão e no badge do ícone da barra de ferramentas.
+- Destaca com um contorno os links suspeitos ou perigosos diretamente na página, sem mudar o texto nem o destino deles.
+- Mostra os motivos no popup da extensão e no badge do ícone da barra de ferramentas.
 - Para links suspeitos ou perigosos, o botão **"Analisar com IA"** do popup envia só aquele link ao backend
   (`POST /api/analises`) e mostra o veredito do agente. A extensão não tem chave nenhuma e só tem permissão de host
   para a origem da API.
@@ -80,22 +83,22 @@ flowchart LR
 
 ## 4. O agente
 
-| Requisito                                                      | Onde está                                                                                       |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Tools próprias com nome, description e schema                  | `backend/src/agent/tools/` (uma por arquivo, schema zod)                                        |
-| Loop: modelo → tool call → execução → resultado → nova decisão | `backend/src/agent/loop.ts`                                                                     |
-| Parada e limite de iterações                                   | `registrar_veredito` ou `AGENT_MAX_ITERATIONS` (8) → `inconclusive`                             |
-| Saída estruturada usada pelo sistema                           | schema `Veredito`, salvo na tabela `analises`                                                   |
-| Erro de tool tratado                                           | tools devolvem `{ ok: false, erro }`; o loop segue                                              |
-| Conteúdo de tool é dado                                        | `ler_pagina` marca o conteúdo como não confiável; teste automatizado de prompt injection        |
-| Prompts em arquivo; provedor e modelo por env                  | `backend/src/agent/prompts/`; `LLM_PROVIDER`, `LLM_MODEL`                                       |
-| Log de cada tool call, custo e latência                        | tabela `tool_calls` + tokens, custo e latência por análise                                      |
-| Evals                                                          | `npm run evals`, 7 casos com pass/fail, incluindo recusa ([`evals/README.md`](evals/README.md)) |
+| Requisito                                                      | Onde está                                                                                                   |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Tools próprias com nome, description e schema                  | `backend/src/agent/tools/` (uma por arquivo, schema zod)                                                    |
+| Loop: modelo → tool call → execução → resultado → nova decisão | `backend/src/agent/loop.ts`                                                                                 |
+| Parada e limite de iterações                                   | `registrar_veredito` ou `AGENT_MAX_ITERATIONS` (8) → `inconclusive`                                         |
+| Saída estruturada usada pelo sistema                           | schema `Veredito`, salvo na tabela `analises`                                                               |
+| Erro de tool tratado                                           | tools devolvem `{ ok: false, erro }`; o loop segue                                                          |
+| Conteúdo de tool é dado                                        | `ler_pagina` marca o conteúdo como não confiável; teste automatizado de prompt injection                    |
+| Prompts em arquivo; provedor e modelo por env                  | `backend/src/agent/prompts/`; `LLM_PROVIDER`, `LLM_MODEL`                                                   |
+| Log de cada tool call, custo e latência                        | tabela `tool_calls` + tokens, custo e latência por análise                                                  |
+| Evals                                                          | `npm run evals`, 8 casos (E01 a E08) com pass/fail, incluindo recusa ([`evals/README.md`](evals/README.md)) |
 
 ## 5. Stack
 
 TypeScript em tudo · Extensão: Manifest V3 + esbuild · Site: React + Vite · Backend: Node 22 + Fastify + zod + Drizzle ·
-Banco: Postgres (Neon) · LLM: Gemini API (adaptador trocável) · Testes: Vitest, Playwright, evals próprios ·
+Banco: Postgres (Neon) · LLM: API compatível com a da Anthropic (Cosmos Pro, `claude-haiku-5-5`); Gemini como alternativa, por env · Testes: Vitest, Playwright, evals próprios ·
 Harness: ESLint, tsc, Husky, commitlint, GitHub Actions, agente de revisão. Decisões em [`docs/adr/`](docs/adr/).
 
 ## 6. Como rodar
@@ -103,11 +106,26 @@ Harness: ESLint, tsc, Husky, commitlint, GitHub Actions, agente de revisão. Dec
 ```powershell
 git clone -c core.symlinks=true https://github.com/iingridliveira/link-guard.git
 Set-Location link-guard
-Copy-Item .env.example .env     # preencha GEMINI_API_KEY e DATABASE_URL
-npm install
+Copy-Item .env.example .env     # preencha DATABASE_URL e LLM_PROVIDER (veja abaixo)
+npm ci
 npm run verify
+npm run db:migrate               # cria as tabelas; repita quando houver migração nova
 npm run dev                      # site em http://localhost:5173, API em http://localhost:3333
 ```
+
+Precisa do **Node 22.21 ou mais novo da linha 22** (o CI usa o do [`.nvmrc`](.nvmrc)) e de um **Postgres vazio** para desenvolvimento.
+Com Docker, este comando cria um:
+
+```powershell
+docker run -d --name link-guard-dev -p 5432:5432 -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=guardiao postgres:16
+# no .env: DATABASE_URL=postgres://postgres:dev@localhost:5432/guardiao
+```
+
+No `.env`, escolha o provedor de IA:
+
+- `LLM_PROVIDER=falso`: sem chave e sem custo, com respostas fixas. É o melhor para o primeiro teste.
+- `LLM_PROVIDER=anthropic`: exige `ANTHROPIC_API_KEY` e, num provedor compatível, `ANTHROPIC_BASE_URL`.
+- `LLM_PROVIDER=gemini`: exige `GEMINI_API_KEY`.
 
 ### Instalar a extensão sem programar (Chrome, Edge ou Brave)
 
@@ -115,7 +133,8 @@ A extensão ainda não está na Chrome Web Store. Enquanto isso, ela é instalad
 que conversa com o backend publicado no Render.
 
 1. Baixe o arquivo `link-guard-extensao.zip` na release mais recente, na página
-   [Releases](https://github.com/iingridliveira/link-guard/releases) do repositório. O ZIP é gerado pelo workflow
+   [Releases](https://github.com/iingridliveira/link-guard/releases) do repositório. Se a página ainda não tiver nenhuma
+   release, gere o ZIP no seu computador (comando abaixo). O ZIP é gerado pelo workflow
    **Release da extensão** (`.github/workflows/release-extensao.yml`), a partir do build de produção.
    Para gerar o mesmo ZIP no seu computador: `npm run build:prod -w extension && npm run empacotar -w extension`
    (sai em `extension/link-guard-extensao.zip`).
