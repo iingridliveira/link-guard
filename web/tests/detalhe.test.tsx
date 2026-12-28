@@ -83,6 +83,14 @@ describe("HI-03: detalhe da análise", () => {
     expect(api.obterAnalise).toHaveBeenCalledWith("a1", expect.any(AbortSignal));
   });
 
+  it("AL-12: o resultado aberto pelo histórico também leva à ajuda", async () => {
+    renderizar([detalhe()]);
+    expect(await screen.findByRole("link", { name: /veja o que fazer agora/i })).toHaveAttribute(
+      "href",
+      "#/ajuda",
+    );
+  });
+
   it("HI-03: linha do tempo em ordem, com tool, argumentos, resultado, situação e latência", async () => {
     renderizar([detalhe()]);
     const linha = await screen.findByRole("list", { name: /como o agente chegou/i });
