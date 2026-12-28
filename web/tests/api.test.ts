@@ -141,8 +141,9 @@ describe("cliente HTTP da API", () => {
         .catch((e: unknown) => e);
       await vi.advanceTimersByTimeAsync(TEMPO_LIMITE_ANALISE_MS);
       const erro = await pedido;
-      expect(erro).toMatchObject({ status: 0, codigo: "SEM_CONEXAO" });
+      expect(erro).toMatchObject({ status: 0, codigo: "DEMOROU" });
       expect((erro as ErroApi).mensagem).toMatch(/histórico/);
+      expect(podeTentarDeNovo("DEMOROU")).toBe(false);
       expect(fetchFalso).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();

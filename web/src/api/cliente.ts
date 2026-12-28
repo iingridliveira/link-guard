@@ -228,8 +228,9 @@ export function criarApiHttp(baseUrl: string, fetchFn: typeof fetch = fetch): Ap
         return await lerJson(r, ehAnalise);
       } catch (err) {
         if (signal?.aborted) throw err;
-        // Sem repetição automática: o servidor pode ter concluído e gravado a análise.
-        if (demorou) throw new ErroApi(0, "SEM_CONEXAO", MENSAGEM_DEMOROU);
+        // Código do cliente, fora de podeTentarDeNovo: o servidor pode ter gravado a análise, e reenviar
+        // a duplicaria.
+        if (demorou) throw new ErroApi(0, "DEMOROU", MENSAGEM_DEMOROU);
         throw err;
       } finally {
         clearTimeout(timer);

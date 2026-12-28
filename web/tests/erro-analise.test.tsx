@@ -97,6 +97,7 @@ describe("AL-10: falha na análise", () => {
     [400, "TEXTO_LONGO", "O texto é longo demais. Envie até 5.000 caracteres."],
     [400, "CORPO_INVALIDO", "Não foi possível ler o pedido."],
     [500, "ERRO_INTERNO", "Ocorreu um erro inesperado."],
+    [0, "DEMOROU", "O servidor demorou demais para responder."],
   ])(
     "AL-10/API-08: %i %s mostra a mensagem e não oferece nova tentativa",
     async (status, codigo, mensagem) => {
