@@ -22,12 +22,7 @@ function runScan(): void {
   reportToBackground(escanear(document));
 }
 
-runScan();
-
-// Reescaneia quando links entram ou saem, quando um href ou o texto de um link muda (SPAs,
-// rolagem infinita): o destaque e o badge acompanham a página sem abrir o popup.
-observarMudancas(document.documentElement, runScan);
-
+// Registrado antes do primeiro escaneamento: o popup responde mesmo que a varredura inicial falhe.
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.type === "LINK_GUARD_REQUEST_SCAN") {
     const flagged = escanear(document);
@@ -35,3 +30,9 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
   return true;
 });
+
+// Reescaneia quando links entram ou saem, quando um href ou o texto de um link muda (SPAs,
+// rolagem infinita): o destaque e o badge acompanham a página sem abrir o popup.
+observarMudancas(document.documentElement, runScan);
+
+runScan();
