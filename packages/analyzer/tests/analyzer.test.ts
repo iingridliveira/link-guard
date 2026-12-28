@@ -79,7 +79,7 @@ describe("analyzeLink", () => {
     ["https://github.com/exemplo/projeto", "Abrir README.md"],
     ["https://github.com/exemplo/projeto", "Vue.js"],
     ["https://github.com/exemplo/projeto", "Documentação do example.org"],
-  ])("FP-01: does not treat an ordinary anchor label as an address: %s (%s)", (url, text) => {
+  ])("FP-01: não trata texto comum de link como endereço: %s (%s)", (url, text) => {
     expect(analyzeLink(url, text).verdict).toBe("safe");
   });
 
@@ -90,7 +90,7 @@ describe("analyzeLink", () => {
     "www.example.org/path",
     "example.org/path",
     "example.org:8443",
-  ])("FP-01: still reports an explicit address that differs from its destination: %s", (text) => {
+  ])("FP-01: continua sinalizando endereço explícito diferente do destino: %s", (text) => {
     expect(analyzeLink("https://example.net/", text).reasons.join(" ")).toContain("mismatch");
   });
 
@@ -168,6 +168,54 @@ describe("analyzeLink", () => {
       expect(analyzeLink("https://www.example.net/", text).reasons).toEqual([]);
     },
   );
+
+  it.each([
+    "Acesse:paypal.com",
+    "Pix:nubank.com.br",
+    "Entre:www.paypal.com",
+    "Link:https://paypal.com",
+  ])("FP-01: dois-pontos colado ao endereço não esconde o domínio: %s", (text) => {
+    expect(analyzeLink("https://evil.xyz/", text).reasons.join(" ")).toMatch(
+      /paypal\.com|nubank\.com\.br/,
+    );
+  });
+
+  // Todo sinal ASCII, e não uma lista escolhida: foi assim que as rodadas anteriores deixaram fugas.
+  const SINAIS = [
+    ...Array.from({ length: 94 }, (_, i) => String.fromCharCode(33 + i)).filter(
+      (c) => !/[a-z0-9]/i.test(c),
+    ),
+    ...["..", "...", "//", "://", "::", "->", "…", "：", "／"],
+  ];
+  it.each(["paypal.com", "www.paypal.com", "https://paypal.com"])(
+    "FP-01: nenhum sinal colado antes ou depois esconde %s",
+    (endereco) => {
+      const escapam = SINAIS.flatMap((s) => [`Acesse${s}${endereco}`, `${endereco}${s}entre`])
+        .filter((texto) => !/^Acesse[-.]\w|^Acesse@[pw]/.test(texto)) // outro domínio ou e-mail
+        .filter((texto) => analyzeLink("https://evil.xyz/", texto).score < 35);
+      expect(escapam).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["https://pt.wikipedia.org/wiki/x", "https://pt.wikipedia.org/wiki/Discussão:paypal.com"],
+    ["https://example.org/", "https://example.org/entrar?voltar=https://paypal.com/a&x=1"],
+    ["https://example.org/", "Site:example.org"],
+    ["https://example.org/", "example.org:443/ajuda"],
+    ["https://github.com/a/b", "docs/README.md"],
+    ["https://example.org/", "suporte@paypal.com"],
+  ])(
+    "FP-01: parte de um endereço, arquivo ou e-mail não vira outro endereço: %s (%s)",
+    (url, text) => {
+      expect(analyzeLink(url, text).reasons).toEqual([]);
+    },
+  );
+
+  it("FP-01: texto hostil com milhares de pontos não trava a página", () => {
+    const inicio = performance.now();
+    analyzeLink("https://evil.xyz/", "a.".repeat(20_000));
+    expect(performance.now() - inicio).toBeLessThan(1000);
+  });
 
   it("does not flag matching link text and destination", () => {
     const result = analyzeLink("https://www.github.com/", "www.github.com");
