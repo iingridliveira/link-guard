@@ -75,6 +75,23 @@ export async function obterClienteId(armazenamento: ArmazenamentoChaves): Promis
   return id;
 }
 
+/**
+ * Pedidos simultâneos dividem a mesma leitura: sem isso, os dois primeiros gerariam ids diferentes e
+ * uma das análises ficaria presa a um id já substituído. A promessa é solta ao terminar (com ou sem
+ * erro), então o próximo pedido volta a ler o que está guardado.
+ */
+export function criarObtentorDeClienteId(
+  armazenamento: ArmazenamentoChaves,
+): () => Promise<string> {
+  let pendente: Promise<string> | undefined;
+  return () => {
+    pendente ??= obterClienteId(armazenamento).finally(() => {
+      pendente = undefined;
+    });
+    return pendente;
+  };
+}
+
 function ehObjeto(valor: unknown): valor is Record<string, unknown> {
   return typeof valor === "object" && valor !== null;
 }

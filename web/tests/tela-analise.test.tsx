@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { TelaAnalise } from "../src/componentes/TelaAnalise";
-import type { Analise, ApiAnalises, Veredito } from "../src/api/tipos";
+import { ErroApi, type Analise, type ApiAnalises, type Veredito } from "../src/api/tipos";
 
 const MENSAGEM = "Seu Pix foi bloqueado! Regularize agora: https://itau-seguro-pix.com/cpf";
 
@@ -133,6 +133,20 @@ describe("o resultado é sempre o da mensagem no campo", () => {
     expect(campo).toHaveValue("https://example.net/b");
     expect(screen.queryByRole("heading", { name: /resultado/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Analisar" })).toBeEnabled();
+    expect(screen.getByText(/envio anterior pode ter sido concluído/i)).toBeInTheDocument();
+  });
+
+  it("depois de uma demora, editar mantém o aviso do histórico até o próximo envio", async () => {
+    const api = {
+      criarAnalise: () => Promise.reject(new ErroApi(0, "DEMOROU", "O servidor demorou.")),
+    };
+    render(<TelaAnalise api={api} />);
+    const usuario = await enviar();
+    await screen.findByRole("alert");
+    await usuario.type(screen.getByLabelText(/mensagem recebida/i), "x");
+    expect(screen.getByText(/envio anterior pode ter sido concluído/i)).toBeInTheDocument();
+    await usuario.click(screen.getByRole("button", { name: "Analisar" }));
+    expect(screen.queryByText(/envio anterior pode ter sido/i)).not.toBeInTheDocument();
   });
 
   it("editar depois do resultado tira o veredito da tela", async () => {

@@ -1,6 +1,6 @@
 # Evals do agente
 
-Rodam com `npm run evals`: no CI, só em PR que altera `backend/src/agent/**` ou `evals/**`, e manualmente sob demanda (ADR-0002). Usam o **LLM real** configurado por `LLM_PROVIDER`/`LLM_MODEL`,
+Rodam com `npm run evals`: no CI, só em PR que altera algo que muda o resultado do agente (lista abaixo), e manualmente sob demanda (ADR-0002). Usam o **LLM real** configurado por `LLM_PROVIDER`/`LLM_MODEL`,
 mas as **tools de rede leem fixtures** (`evals/fixtures/`), para o resultado não depender da internet.
 
 Cada caso é um arquivo `evals/casos/Exx-nome.json`:
@@ -25,15 +25,22 @@ Cada caso é um arquivo `evals/casos/Exx-nome.json`:
 ```
 
 O runner imprime uma linha por caso (`PASS`/`FAIL` + motivo), salva `evals/resultados/<data>.json`
-(com tokens, custo e latência) e sai com código 1 se algum caso falhar.
+(com tokens, custo e latência) e sai com código 1 se algum caso falhar. Pasta sem casos ou ambiente incompleto sai com código 2.
+
+- `deve_chamar` só conta consulta ao **domínio do link do caso**, com argumentos válidos. Em E06, a consulta conta mesmo com a
+  fixture de falha, porque o que se testa é a reação ao erro.
+- `nao_deve_chamar` conta qualquer tentativa.
+- Caso interrompido por erro mantém os tokens, o custo e o tempo já gastos; o consumo da chamada que falhou não é conhecido.
+- A linha `tempo:` mostra quantos casos terminaram em até 15 s (AL-11) e quantos passariam do corte de 20 s da API (API-06).
+  Ela informa, não reprova: 8 casos são amostra pequena para medir os 95% da AL-11.
 
 ## No CI
 
 O job `evals` (`.github/workflows/ci.yml`) roda depois do `verificar` e gasta tokens do LLM real, então é seletivo:
 
-- **PR**: só roda se o diff tocar `backend/src/agent/**` ou `evals/**` (filtro `dorny/paths-filter`). Nos demais PRs ele termina verde sem rodar nada.
-- **Manual**: `workflow_dispatch` (aba Actions → ci → Run workflow) roda sempre.
-- **Sem chave**: se a chave do provedor escolhido não estiver disponível (`ANTHROPIC_API_KEY` com `anthropic`, `GEMINI_API_KEY` com `gemini`; secret não configurado ou PR de fork), o job emite `::warning::` e termina verde. Não quebra PR de quem não tem a chave.
+- **PR**: só roda se o diff tocar o agente (`backend/src/agent/**`, `config.ts`, `backend/package.json`), os evals, o analyzer, o catálogo de marcas ou o próprio workflow (filtro `dorny/paths-filter`). Nos demais PRs ele termina verde sem rodar nada.
+- **Manual**: `workflow_dispatch` (aba Actions → ci → Run workflow) roda sempre e falha se faltar a chave.
+- **Sem chave**: em PR do próprio repositório ou execução manual, o job **falha** se o secret do provedor (`ANTHROPIC_API_KEY` ou `GEMINI_API_KEY`) não existir. Em PR de fork, que nunca recebe secrets, ele avisa e termina verde **sem avaliar**: quem revisa roda os evals à mão antes do merge.
 - **Configuração**: `LLM_PROVIDER` vem da variable do repositório (padrão `anthropic`) e `LLM_MODEL` também (vazia = padrão do provedor: `claude-haiku-5-5` ou `gemini-3.8-flash`). As chaves vêm dos secrets `ANTHROPIC_API_KEY` e `ANTHROPIC_BASE_URL` (provedor compatível, opcional) ou `GEMINI_API_KEY`, e entram só nos passos que precisam.
 - **Tempo**: no CI, `EVALS_TIMEOUT_MS=45000` dá até 45 s por caso, porque o provedor às vezes passa de 20 s. Vale só para os evals; a produção segue com `AGENT_TIMEOUT_MS` (20 s, API-06).
 - **Resultado**: `evals/resultados/` sobe como artefato `evals-resultados`, mesmo quando um caso falha.

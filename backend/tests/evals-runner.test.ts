@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -7,6 +7,7 @@ import {
   avaliarCaso,
   carregarCasos,
   executarEvals,
+  medirTempo,
   verificarAmbiente,
 } from "../../evals/runner.js";
 import { LlmFalso, type RespostaRoteirizada } from "../src/agent/llm/falso.js";
@@ -97,7 +98,7 @@ describe("runner de evals (S5a)", () => {
     const raiz = montar();
     const r = await rodar(raiz, roteiroOk);
     const arquivos = readdirSync(join(raiz, "resultados"));
-    expect(arquivos).toEqual(["2026-12-12T10-30.json"]);
+    expect(arquivos).toEqual([expect.stringMatching(/^2026-12-12T10-30-[0-9a-f]{8}\.json$/)]);
     const salvo = JSON.parse(readFileSync(join(raiz, "resultados", arquivos[0]!), "utf8"));
     const c = salvo.casos[0];
     expect(c.caso).toBe("E99");
@@ -149,6 +150,7 @@ describe("runner de evals (S5a)", () => {
       veredito: { ...veredito, sinais_de_manipulacao: false },
       iteracoes: 3,
       chamadas: [],
+      validas: [],
     });
     expect(motivos.join(" | ")).toContain("sinais_de_manipulacao");
     expect(motivos.join(" | ")).toContain("iterações");
@@ -166,6 +168,56 @@ describe("runner de evals (S5a)", () => {
     const r = await rodar(raiz, roteiroOk);
     expect(r.passaram).toBe(1);
     expect(r.resultados[0]!.tools_chamadas[0]!.resultado_resumo).toContain("timeout");
+  });
+
+  it.each([{}, { dominio: "example.org" }])(
+    "deve_chamar exige consulta ao domínio do caso: %j não conta",
+    async (argumentos) => {
+      const raiz = montar();
+      const r = await rodar(raiz, [
+        { chamadas: [{ id: "1", nome: "consultar_registro", argumentos }] },
+        { chamadas: [{ id: "2", nome: "registrar_veredito", argumentos: veredito }] },
+      ]);
+      expect(r.passaram).toBe(0);
+      expect(r.linhas[0]).toContain("não consultou o alvo com consultar_registro");
+      expect(r.resultados[0]!.tools_chamadas[0]!.resultado_resumo).not.toContain("idade_dias");
+    },
+  );
+
+  it("falha no meio do caso mantém os tokens, o custo e o tempo já gastos", async () => {
+    const r = await rodar(montar(), roteiroOk.slice(0, 1)); // o roteiro acaba: a 2ª chamada falha
+    const caso = r.resultados[0]!;
+    expect(caso).toMatchObject({
+      passou: false,
+      iteracoes: 2,
+      tokens_entrada: 1_000_000,
+      tokens_saida: 100_000,
+    });
+    expect(caso.custo_usd).toBeGreaterThan(0);
+  });
+
+  it("pasta sem casos é erro, não 0/0 com sucesso", async () => {
+    const raiz = montar();
+    rmSync(join(raiz, "casos", "E99-ficticio.json"));
+    await expect(rodar(raiz, roteiroOk)).rejects.toThrow(/Nenhum caso/);
+  });
+
+  it("duas rodadas no mesmo minuto gravam arquivos diferentes", async () => {
+    const raiz = montar();
+    const [a, b] = await Promise.all([rodar(raiz, roteiroOk), rodar(raiz, roteiroOk)]);
+    expect(a.arquivo).not.toBe(b.arquivo);
+    expect(readdirSync(join(raiz, "resultados"))).toHaveLength(2);
+  });
+
+  it("AL-11: conta à parte quem conclui em 15 s e quem passaria do corte da API", () => {
+    const caso = (latencia_ms: number, v: typeof veredito | null = veredito) => ({
+      veredito: v,
+      latencia_ms,
+    });
+    expect(medirTempo([caso(15_000), caso(16_000), caso(25_000), caso(100, null)])).toEqual({
+      ate15s: 1,
+      acima20s: 1,
+    });
   });
 
   it("carregarCasos rejeita caso inválido com o nome do arquivo", () => {

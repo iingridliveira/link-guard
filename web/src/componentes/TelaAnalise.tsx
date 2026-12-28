@@ -57,6 +57,8 @@ export function TelaAnalise({
   // Fim do Retry-After; fica fora do `estado` para editar a mensagem não furar a espera (API-08).
   const [liberaEm, setLiberaEm] = useState(0);
   const restantes = useSegundosRestantes(liberaEm);
+  // O servidor pode ter gravado um envio cuja resposta a pessoa não viu.
+  const [envioIncerto, setEnvioIncerto] = useState(false);
   const pedidoAtual = useRef<AbortController | null>(null);
   const idEspera = useId();
   const idCampo = useId();
@@ -70,6 +72,9 @@ export function TelaAnalise({
 
   /** O resultado na tela é sempre o da mensagem no campo: ao editar, o anterior (ou pendente) sai. */
   function aoEditar(novo: string) {
+    if (carregando || (estado.fase === "erro" && estado.erro.codigo === "DEMOROU")) {
+      setEnvioIncerto(true);
+    }
     pedidoAtual.current?.abort();
     pedidoAtual.current = null;
     setTexto(novo);
@@ -80,6 +85,7 @@ export function TelaAnalise({
     if (vazio || carregando || Date.now() < liberaEm) return;
     const pedido = new AbortController();
     pedidoAtual.current = pedido;
+    setEnvioIncerto(false);
     setEstado({ fase: "carregando", etapas: etapasIniciais(texto) });
     try {
       const analise = await api.criarAnalise(texto, pedido.signal);
@@ -142,6 +148,11 @@ export function TelaAnalise({
               : ""}
         </p>
       </form>
+
+      <p role="status" className="ajuda">
+        {envioIncerto &&
+          "O envio anterior pode ter sido concluído. Se foi, o resultado está no histórico."}
+      </p>
 
       {estado.fase === "carregando" && <EtapasAnalise etapas={estado.etapas} />}
       {estado.fase === "resultado" && (
