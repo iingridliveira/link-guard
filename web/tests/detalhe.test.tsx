@@ -101,6 +101,34 @@ describe("HI-03: detalhe da análise", () => {
     expect(passos[1]).toHaveTextContent(/5[.,\s]?000 ms/);
   });
 
+  it.each([
+    [
+      "consultar_registro",
+      true,
+      '{"ok":true,"dados":{"idade_dias":1}}',
+      "Domínio registrado há 1 dia.",
+    ],
+    ["registrar_veredito", true, '{"ok":true,"dados":"ok"}', "Veredito registrado."],
+    ["ler_pagina", true, '{"ok":true,"dados":{"texto":"cort…', "Consulta concluída."],
+    ["ler_pagina", false, '{"ok":false,"erro":"x"}', "Não foi possível concluir esta consulta."],
+  ])(
+    "HI-03: %s (ok=%s) mostra uma frase, com o JSON só no resultado técnico",
+    async (tool, ok, bruto, frase) => {
+      const chamada = {
+        ordem: 1,
+        tool,
+        argumentos: {},
+        resultado_resumo: bruto,
+        ok,
+        latencia_ms: 1,
+      };
+      renderizar([detalhe({ tool_calls: [chamada] })]);
+      const visivel = await screen.findByText(frase);
+      expect(visivel).toHaveClass("passo__resultado");
+      expect(screen.getByText("Resultado técnico").closest("details")).toHaveTextContent(bruto);
+    },
+  );
+
   it("HI-03: sem tool calls, explica em vez de mostrar uma lista vazia", async () => {
     renderizar([detalhe({ tool_calls: [] })]);
     expect(await screen.findByText(/nenhuma consulta registrada/i)).toBeInTheDocument();
