@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
+import { criarApiSimulada } from "../src/api/simulada";
 import type { ApiAnalises } from "../src/api/tipos";
 import { OutrosLinks } from "../src/componentes/OutrosLinks";
 
@@ -35,6 +36,20 @@ describe("AL-12: já caí no golpe", () => {
 });
 
 describe("AL-13: outros links da mensagem", () => {
+  it("AL-12/AL-13: depois do resultado, a tela avisa do outro link e leva à ajuda", async () => {
+    const api = criarApiSimulada({ atrasoMs: 0, cenario: "vazio" });
+    render(<App api={api} muralHabilitado={false} />);
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByLabelText(/mensagem recebida/i));
+    await usuario.paste(`Veja ${OFICIAL} e regularize em ${GOLPE}`);
+    await usuario.click(screen.getByRole("button", { name: "Analisar" }));
+    expect(await screen.findByText(/há sinais de golpe em outro link/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /veja o que fazer agora/i })).toHaveAttribute(
+      "href",
+      "#/ajuda",
+    );
+  });
+
   const OFICIAL = "https://www.itau.com.br/";
   const GOLPE = "https://itau-seguro-pix.com/cpf";
 
@@ -42,6 +57,7 @@ describe("AL-13: outros links da mensagem", () => {
     render(<OutrosLinks texto={`Veja ${OFICIAL} e regularize em ${GOLPE}`} />);
     expect(screen.getByText(/há sinais de golpe em outro link/i)).toBeInTheDocument();
     expect(screen.getByText(GOLPE)).toBeInTheDocument();
+    expect(screen.getByText(/para a análise completa, cole um link por vez/i)).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
