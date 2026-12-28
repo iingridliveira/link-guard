@@ -197,7 +197,7 @@ describe("config", () => {
 });
 
 describe("cabeçalhos de proteção", () => {
-  it("nosniff em toda resposta e no-store nas análises, inclusive nos erros", async () => {
+  it("API-12: nosniff em toda resposta e no-store nas análises, inclusive nos erros", async () => {
     const app = await criar((a) => {
       a.get("/api/analises", async () => ({ itens: [] }));
     });
