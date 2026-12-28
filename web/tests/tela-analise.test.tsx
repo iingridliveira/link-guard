@@ -120,8 +120,40 @@ describe("TelaAnalise: formulário", () => {
   });
 });
 
+describe("API-13: reenvio depois de uma demora", () => {
+  it("API-13: o mesmo texto só é reenviado depois de confirmar", async () => {
+    let chamadas = 0;
+    const api = {
+      criarAnalise: () => {
+        chamadas++;
+        return Promise.reject(new ErroApi(0, "DEMOROU", "O servidor demorou."));
+      },
+    };
+    render(<TelaAnalise api={api} />);
+    const usuario = await enviar();
+    await screen.findByRole("alert");
+
+    await usuario.click(screen.getByRole("button", { name: "Analisar" }));
+    expect(chamadas).toBe(1);
+    expect(screen.getByRole("status")).toHaveTextContent(/pode estar no histórico/i);
+
+    await usuario.click(screen.getByRole("button", { name: "Enviar mesmo assim" }));
+    expect(chamadas).toBe(2);
+  });
+
+  it("API-13: cancelar por edição e voltar ao mesmo texto também pede confirmação", async () => {
+    const { api, textos } = apiControlada();
+    render(<TelaAnalise api={api} />);
+    const usuario = await enviar();
+    await usuario.type(screen.getByLabelText(/mensagem recebida/i), "x{Backspace}");
+    await usuario.click(screen.getByRole("button", { name: "Analisar" }));
+    expect(textos).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Enviar mesmo assim" })).toBeEnabled();
+  });
+});
+
 describe("o resultado é sempre o da mensagem no campo", () => {
-  it("editar durante a espera descarta a resposta da mensagem anterior", async () => {
+  it("AL-10: editar durante a espera descarta a resposta da mensagem anterior", async () => {
     const { api, responder } = apiControlada();
     render(<TelaAnalise api={api} />);
     const usuario = await enviar();
@@ -136,7 +168,7 @@ describe("o resultado é sempre o da mensagem no campo", () => {
     expect(screen.getByText(/envio anterior pode ter sido concluído/i)).toBeInTheDocument();
   });
 
-  it("depois de uma demora, editar mantém o aviso do histórico até o próximo envio", async () => {
+  it("API-13: depois de uma demora, editar mantém o aviso do histórico até o próximo envio", async () => {
     const api = {
       criarAnalise: () => Promise.reject(new ErroApi(0, "DEMOROU", "O servidor demorou.")),
     };
@@ -149,7 +181,7 @@ describe("o resultado é sempre o da mensagem no campo", () => {
     expect(screen.queryByText(/envio anterior pode ter sido/i)).not.toBeInTheDocument();
   });
 
-  it("editar depois do resultado tira o veredito da tela", async () => {
+  it("AL-10: editar depois do resultado tira o veredito da tela", async () => {
     const { api, responder } = apiControlada();
     render(<TelaAnalise api={api} />);
     const usuario = await enviar();

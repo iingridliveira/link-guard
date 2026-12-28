@@ -83,6 +83,14 @@ describe("HI-03: detalhe da análise", () => {
     expect(api.obterAnalise).toHaveBeenCalledWith("a1", expect.any(AbortSignal));
   });
 
+  it("AL-12: o resultado aberto pelo histórico também leva à ajuda", async () => {
+    renderizar([detalhe()]);
+    expect(await screen.findByRole("link", { name: /veja o que fazer agora/i })).toHaveAttribute(
+      "href",
+      "#/ajuda",
+    );
+  });
+
   it("HI-03: linha do tempo em ordem, com tool, argumentos, resultado, situação e latência", async () => {
     renderizar([detalhe()]);
     const linha = await screen.findByRole("list", { name: /como o agente chegou/i });
@@ -109,6 +117,36 @@ describe("HI-03: detalhe da análise", () => {
       "Domínio registrado há 1 dia.",
     ],
     ["registrar_veredito", true, '{"ok":true,"dados":"ok"}', "Veredito registrado."],
+    [
+      "analisar_url",
+      true,
+      '{"ok":true,"dados":{"classificacao":"dangerous"}}',
+      "As regras locais encontraram sinais fortes de golpe.",
+    ],
+    [
+      "buscar_marca",
+      true,
+      '{"ok":true,"dados":{"encontrada":false}}',
+      "Nenhuma marca do catálogo corresponde à busca.",
+    ],
+    [
+      "consultar_certificados",
+      true,
+      '{"ok":true,"dados":{"dias_desde_primeiro":2}}',
+      "Primeiro certificado emitido há 2 dias.",
+    ],
+    [
+      "ler_pagina",
+      true,
+      '{"ok":true,"dados":{"instrucoes_suspeitas":true}}',
+      "A página tentou dar instruções ao agente.",
+    ],
+    [
+      "ler_pagina",
+      true,
+      '{"ok":true,"dados":{"tem_formulario_senha":true}}',
+      "Página lida: há um formulário que pede senha.",
+    ],
     ["ler_pagina", true, '{"ok":true,"dados":{"texto":"cort…', "Consulta concluída."],
     ["ler_pagina", false, '{"ok":false,"erro":"x"}', "Não foi possível concluir esta consulta."],
   ])(

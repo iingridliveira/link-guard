@@ -916,3 +916,47 @@ section > h2 {
     --relevo: 1;
   }
 }
+
+/* Outros links da mensagem (AL-13) */
+.outros-links {
+  margin-top: var(--espaco-6);
+  padding: var(--espaco-4);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda-suave);
+  border-radius: var(--raio-painel);
+}
+
+.outros-links h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+/* Já caí no golpe (AL-12): texto maior, para leitura sob estresse. */
+.ajuda-golpe {
+  font-size: 1.125rem;
+}
+
+.ajuda-golpe__atalhos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ajuda-golpe__caso {
+  margin-top: var(--espaco-6);
+  padding: var(--espaco-4);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda-suave);
+  border-radius: var(--raio-painel);
+}
+
+.ajuda-golpe__caso h2 {
+  margin: 0;
+}
+
+.ajuda-golpe__caso li {
+  margin-top: var(--espaco-2);
+}

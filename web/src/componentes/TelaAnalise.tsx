@@ -12,6 +12,8 @@ import {
 import { ErroAnalise } from "./ErroAnalise";
 import { EtapasAnalise, type Etapa } from "./EtapasAnalise";
 import { PublicarNoMural } from "./PublicarNoMural";
+import { LinkAjuda } from "./LinkAjuda";
+import { OutrosLinks } from "./OutrosLinks";
 import { useSegundosRestantes } from "./useSegundosRestantes";
 import { Veredito } from "./Veredito";
 
@@ -56,8 +58,10 @@ export function TelaAnalise({
   // Fim do Retry-After; fica fora do `estado` para editar a mensagem não furar a espera (API-08).
   const [liberaEm, setLiberaEm] = useState(0);
   const restantes = useSegundosRestantes(liberaEm);
-  // O servidor pode ter gravado um envio cuja resposta a pessoa não viu.
-  const [envioIncerto, setEnvioIncerto] = useState(false);
+  // API-13: mensagem cujo envio o servidor pode ter gravado sem a pessoa ver a resposta. Reenviar o mesmo
+  // texto pede confirmação, para não duplicar a análise e o custo.
+  const [textoIncerto, setTextoIncerto] = useState<string | null>(null);
+  const [confirmarReenvio, setConfirmarReenvio] = useState(false);
   const pedidoAtual = useRef<AbortController | null>(null);
   const idEspera = useId();
   const idCampo = useId();
@@ -71,9 +75,8 @@ export function TelaAnalise({
 
   /** O resultado na tela é sempre o da mensagem no campo: ao editar, o anterior (ou pendente) sai. */
   function aoEditar(novo: string) {
-    if (carregando || (estado.fase === "erro" && estado.erro.codigo === "DEMOROU")) {
-      setEnvioIncerto(true);
-    }
+    if (carregando) setTextoIncerto(texto);
+    setConfirmarReenvio(false);
     pedidoAtual.current?.abort();
     pedidoAtual.current = null;
     setTexto(novo);
@@ -82,9 +85,14 @@ export function TelaAnalise({
 
   async function analisar() {
     if (vazio || carregando || Date.now() < liberaEm) return;
+    if (texto.trim() === textoIncerto?.trim() && !confirmarReenvio) {
+      setConfirmarReenvio(true);
+      return;
+    }
     const pedido = new AbortController();
     pedidoAtual.current = pedido;
-    setEnvioIncerto(false);
+    setTextoIncerto(null);
+    setConfirmarReenvio(false);
     setEstado({ fase: "carregando", etapas: etapasIniciais(texto) });
     try {
       const analise = await api.criarAnalise(texto, pedido.signal);
@@ -92,6 +100,7 @@ export function TelaAnalise({
     } catch (err) {
       if (pedido !== pedidoAtual.current) return;
       const erro = err instanceof ErroApi ? err : new ErroApi(0, "ERRO_INTERNO", MENSAGEM_GENERICA);
+      if (erro.codigo === "DEMOROU") setTextoIncerto(texto);
       const recebidoEm = Date.now();
       setLiberaEm(recebidoEm + (erro.retryAfterSegundos ?? 0) * 1000);
       setEstado({ fase: "erro", erro, recebidoEm });
@@ -136,7 +145,7 @@ export function TelaAnalise({
             disabled={carregando || vazio || restantes > 0}
             aria-describedby={idEspera}
           >
-            {carregando ? "Analisando…" : "Analisar"}
+            {carregando ? "Analisando…" : confirmarReenvio ? "Enviar mesmo assim" : "Analisar"}
           </button>
         </div>
         <p id={idEspera} className="ajuda">
@@ -149,14 +158,19 @@ export function TelaAnalise({
       </form>
 
       <p role="status" className="ajuda">
-        {envioIncerto &&
-          "O envio anterior pode ter sido concluído. Se foi, o resultado está no histórico."}
+        {confirmarReenvio
+          ? "Esta mensagem já foi enviada e o resultado pode estar no histórico. Enviar de novo cria outra análise."
+          : textoIncerto !== null &&
+            estado.fase !== "erro" &&
+            "O envio anterior pode ter sido concluído. Se foi, o resultado está no histórico."}
       </p>
 
       {estado.fase === "carregando" && <EtapasAnalise etapas={estado.etapas} />}
       {estado.fase === "resultado" && (
         <>
           <Veredito analise={estado.analise} />
+          <OutrosLinks texto={texto} />
+          <LinkAjuda />
           {mural && (
             <PublicarNoMural key={estado.analise.id} api={mural} analise={estado.analise} />
           )}

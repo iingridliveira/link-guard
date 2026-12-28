@@ -1,6 +1,7 @@
 import type { ApiAnalises, ApiMural } from "../api/tipos";
 import { ApagarAnalise } from "./ApagarAnalise";
 import { ErroAnalise } from "./ErroAnalise";
+import { LinkAjuda } from "./LinkAjuda";
 import { LinhaDoTempo } from "./LinhaDoTempo";
 import { PublicarNoMural } from "./PublicarNoMural";
 import { formatarData } from "./TelaHistorico";
@@ -51,6 +52,7 @@ export function TelaDetalhe({
           </p>
 
           <Veredito analise={estado.dados} focarAoMostrar={false} />
+          <LinkAjuda />
           {mural && <PublicarNoMural api={mural} analise={estado.dados} />}
 
           <h2>Mensagem enviada</h2>

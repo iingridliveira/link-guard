@@ -132,7 +132,7 @@ describe("cliente HTTP da API", () => {
     );
   }
 
-  it("servidor que não responde: desiste no prazo, sem reenviar, e aponta o histórico", async () => {
+  it("API-13: servidor que não responde: desiste no prazo, sem reenviar, e aponta o histórico", async () => {
     vi.useFakeTimers();
     try {
       const fetchFalso = fetchPendente();
@@ -150,7 +150,7 @@ describe("cliente HTTP da API", () => {
     }
   });
 
-  it("cancelamento de quem chamou não vira erro de conexão", async () => {
+  it("API-13: cancelamento de quem chamou não vira erro de conexão", async () => {
     const controle = new AbortController();
     const pedido = criarApiHttp("http://api.teste", fetchPendente())
       .criarAnalise("https://x.com", controle.signal)
