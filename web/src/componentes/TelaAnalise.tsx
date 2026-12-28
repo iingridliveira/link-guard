@@ -12,6 +12,7 @@ import {
 import { ErroAnalise } from "./ErroAnalise";
 import { EtapasAnalise, type Etapa } from "./EtapasAnalise";
 import { PublicarNoMural } from "./PublicarNoMural";
+import { OutrosLinks } from "./OutrosLinks";
 import { useSegundosRestantes } from "./useSegundosRestantes";
 import { Veredito } from "./Veredito";
 
@@ -146,6 +147,10 @@ export function TelaAnalise({
       {estado.fase === "resultado" && (
         <>
           <Veredito analise={estado.analise} />
+          <OutrosLinks texto={texto} />
+          <p>
+            Já clicou, pagou ou passou algum dado? <a href="#/ajuda">Veja o que fazer agora</a>.
+          </p>
           {mural && (
             <PublicarNoMural key={estado.analise.id} api={mural} analise={estado.analise} />
           )}

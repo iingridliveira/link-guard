@@ -6,10 +6,12 @@ export type Rota =
   | { tela: "analisar" }
   | { tela: "historico" }
   | { tela: "mural" }
+  | { tela: "ajuda" }
   | { tela: "detalhe"; id: string };
 
 export function lerRota(hash: string): Rota {
   if (hash === "#/historico") return { tela: "historico" };
+  if (hash === "#/ajuda") return { tela: "ajuda" };
   if (hash === "#/mural") return { tela: "mural" };
   const detalhe = /^#\/analises\/([^/]+)$/.exec(hash);
   if (detalhe) {
