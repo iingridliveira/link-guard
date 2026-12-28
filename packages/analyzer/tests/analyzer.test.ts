@@ -130,6 +130,23 @@ describe("analyzeLink", () => {
     );
   });
 
+  it.each([
+    "pay\u200bpal.com",
+    "paypal\u2060.com",
+    "pay\u00adpal.com",
+    "paypal.com\u200bentre",
+    "Acesse pay\u200bpal.com agora",
+  ])("FP-01: caractere invisível no texto não esconde o domínio (caso %#)", (text) => {
+    expect(analyzeLink("https://www.example.net/", text).reasons.join(" ")).toContain("paypal.com");
+  });
+
+  it.each(["Acesse seu-banco.com.br agora", "bit.sh", "x.py"])(
+    "FP-01: limite aceito na spec, sem divergência por texto: %s",
+    (text) => {
+      expect(analyzeLink("https://www.example.net/", text).reasons).toEqual([]);
+    },
+  );
+
   it("does not flag matching link text and destination", () => {
     const result = analyzeLink("https://www.github.com/", "www.github.com");
     expect(result.reasons.some((r) => r.includes("mismatch"))).toBe(false);

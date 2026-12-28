@@ -289,10 +289,24 @@ function decodeHostnameLabels(hostname: string): string {
     .join(".");
 }
 
-/** Finds the first credible displayed host that disagrees with the actual destination. */
+/** Zero-width characters, soft hyphens and similar: the reader sees the text without them. */
+const INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}]+/gu;
+
+/**
+ * Finds the first credible displayed host that disagrees with the actual destination.
+ * Reads the text as a person sees it (invisible characters removed) and also with those characters
+ * as separators, so they can neither split a domain nor glue it to the next word.
+ */
 function findDisplayedMismatch(text: string, destination: string): string | undefined {
+  const visible = text.replace(INVISIBLE, "");
+  const found = findMismatchInTokens(visible, destination);
+  if (found !== undefined || visible === text) return found;
+  return findMismatchInTokens(text.replace(INVISIBLE, " "), destination);
+}
+
+function findMismatchInTokens(text: string, destination: string): string | undefined {
   // Unicode prose delimiters, except punctuation that can be internal to a URL.
-  const tokens = text.split(/(?:\s|(?![./:%?#@\\-])[\p{P}\p{S}\p{Cf}])+/u).filter(Boolean);
+  const tokens = text.split(/(?:\s|(?![./:%?#@\\-])[\p{P}\p{S}])+/u).filter(Boolean);
   for (const token of tokens) {
     const label = token.replace(/^[.:]+|(?<=[^.:])[.:]+$/gu, "");
     if (!label || label.includes("\\")) continue;
