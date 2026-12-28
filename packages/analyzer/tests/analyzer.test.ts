@@ -141,7 +141,7 @@ describe("analyzeLink", () => {
   });
 
   it.each(["Acesse seu-banco.com.br agora", "bit.sh", "x.py"])(
-    "FP-01: limite aceito na spec, sem divergência por texto: %s",
+    "FP-02: limite aceito na spec, sem divergência por texto: %s",
     (text) => {
       expect(analyzeLink("https://www.example.net/", text).reasons).toEqual([]);
     },
