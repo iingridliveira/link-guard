@@ -1,8 +1,8 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { TelaAnalise } from "../src/componentes/TelaAnalise";
-import type { Analise, ApiAnalises, Veredito } from "../src/api/tipos";
+import { ErroApi, type Analise, type ApiAnalises, type Veredito } from "../src/api/tipos";
 
 const MENSAGEM = "Seu Pix foi bloqueado! Regularize agora: https://itau-seguro-pix.com/cpf";
 
@@ -92,11 +92,71 @@ describe("TelaAnalise: formulário", () => {
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
 
-  it("não envia mensagem vazia", async () => {
+  it("vazio ou só com espaços: botão desabilitado, com o motivo, e nada é enviado", async () => {
     const { api, textos } = apiControlada();
     render(<TelaAnalise api={api} />);
-    await userEvent.setup().click(screen.getByRole("button", { name: /analisar/i }));
+    const usuario = userEvent.setup();
+    const campo = screen.getByLabelText(/mensagem recebida/i);
+    const botao = screen.getByRole("button", { name: "Analisar" });
+    expect(botao).toBeDisabled();
+    expect(botao).toHaveAccessibleDescription(/cole uma mensagem/i);
+
+    await usuario.type(campo, "   ");
+    expect(botao).toBeDisabled();
+    fireEvent.submit(campo.closest("form")!);
     expect(textos).toEqual([]);
+
+    await usuario.type(campo, "oi");
+    expect(botao).toBeEnabled();
+  });
+
+  it("AL-08: o contador conta um emoji como um caractere, como a API", async () => {
+    const { api } = apiControlada();
+    render(<TelaAnalise api={api} />);
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByLabelText(/mensagem recebida/i));
+    await usuario.paste("a\u{1F680}");
+    expect(screen.getByText("2/5.000")).toBeInTheDocument();
+  });
+});
+
+describe("o resultado é sempre o da mensagem no campo", () => {
+  it("editar durante a espera descarta a resposta da mensagem anterior", async () => {
+    const { api, responder } = apiControlada();
+    render(<TelaAnalise api={api} />);
+    const usuario = await enviar();
+    const campo = screen.getByLabelText(/mensagem recebida/i);
+    await usuario.clear(campo);
+    await usuario.paste("https://example.net/b");
+    await act(async () => responder(analise()));
+
+    expect(campo).toHaveValue("https://example.net/b");
+    expect(screen.queryByRole("heading", { name: /resultado/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Analisar" })).toBeEnabled();
+    expect(screen.getByText(/envio anterior pode ter sido concluído/i)).toBeInTheDocument();
+  });
+
+  it("depois de uma demora, editar mantém o aviso do histórico até o próximo envio", async () => {
+    const api = {
+      criarAnalise: () => Promise.reject(new ErroApi(0, "DEMOROU", "O servidor demorou.")),
+    };
+    render(<TelaAnalise api={api} />);
+    const usuario = await enviar();
+    await screen.findByRole("alert");
+    await usuario.type(screen.getByLabelText(/mensagem recebida/i), "x");
+    expect(screen.getByText(/envio anterior pode ter sido concluído/i)).toBeInTheDocument();
+    await usuario.click(screen.getByRole("button", { name: "Analisar" }));
+    expect(screen.queryByText(/envio anterior pode ter sido/i)).not.toBeInTheDocument();
+  });
+
+  it("editar depois do resultado tira o veredito da tela", async () => {
+    const { api, responder } = apiControlada();
+    render(<TelaAnalise api={api} />);
+    const usuario = await enviar();
+    responder(analise());
+    await screen.findByRole("heading", { name: /resultado/i });
+    await usuario.type(screen.getByLabelText(/mensagem recebida/i), "x");
+    expect(screen.queryByRole("heading", { name: /resultado/i })).not.toBeInTheDocument();
   });
 });
 

@@ -165,6 +165,7 @@ test("HI-03: abrir uma análise mostra o veredito e a linha do tempo das tool ca
   await expect(passo.locator(".passo__resultado")).not.toBeEmpty();
 
   await passo.getByText("Argumentos").click();
-  await expect(passo.locator("pre")).toContainText("dangerous");
-  await expect(passo.locator("pre")).toContainText("O endereço tem sinais típicos de golpe.");
+  const argumentos = passo.locator("details", { hasText: "Argumentos" }).locator("pre");
+  await expect(argumentos).toContainText("dangerous");
+  await expect(argumentos).toContainText("O endereço tem sinais típicos de golpe.");
 });

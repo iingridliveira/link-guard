@@ -91,7 +91,7 @@ export function podePublicarNoMural(veredito: Veredito): boolean {
   );
 }
 
-/** Erro da API (corpo `Erro`) ou de rede (`SEM_CONEXAO`, status 0, só do cliente). */
+/** Erro da API (corpo `Erro`) ou de rede (`SEM_CONEXAO` ou `DEMOROU`, status 0, só do cliente). */
 export class ErroApi extends Error {
   constructor(
     readonly status: number,
@@ -117,5 +117,14 @@ export function podeTentarDeNovo(codigo: string): boolean {
 }
 
 export const MENSAGEM_GENERICA = "Algo deu errado do nosso lado. Tente de novo em instantes.";
+export const MENSAGEM_DEMOROU =
+  "O servidor demorou demais para responder. Veja no histórico se a análise terminou antes de enviar outra vez.";
+
+/** AL-08: o limite vale em pontos de código, como na API; `length` contaria um emoji como dois. */
+export const LIMITE_TEXTO = 5000;
+export function contarCaracteres(texto: string): number {
+  return [...texto].length;
+}
+
 export const MENSAGEM_SEM_CONEXAO =
   "Não conseguimos falar com o servidor. Confira sua internet e tente de novo.";

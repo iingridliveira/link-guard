@@ -147,6 +147,20 @@ describe("API simulada do mural", () => {
     });
   });
 
+  it("HI-06: apagar a análise invalida a prévia pendente, mas não o alerta já publicado", async () => {
+    const api = criarApiSimulada({ atrasoMs: 0, cenario: "vazio" });
+    const pendente = await analiseDeGolpe(api);
+    const previa = await api.criarProposta(pendente.id);
+    await api.apagarAnalise(pendente.id);
+    await expect(api.publicarNoMural(previa.proposta_id)).rejects.toMatchObject({ status: 404 });
+    expect(await api.listarMural()).toEqual([]);
+
+    const publicada = await analiseDeGolpe(api);
+    await api.publicarNoMural((await api.criarProposta(publicada.id)).proposta_id);
+    await api.apagarAnalise(publicada.id);
+    expect(await api.listarMural()).toHaveLength(1);
+  });
+
   it("MU-02: a proposta é de uso único e domínio repetido recebe 409 JA_PUBLICADA", async () => {
     const api = criarApiSimulada({ atrasoMs: 0, cenario: "vazio" });
     const analise = await analiseDeGolpe(api);
