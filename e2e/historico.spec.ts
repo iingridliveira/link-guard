@@ -157,8 +157,8 @@ test("HI-03: abrir uma análise mostra o veredito e a linha do tempo das tool ca
   const passos = page
     .getByRole("list", { name: "Como o agente chegou nisso" })
     .getByRole("listitem");
-  await expect(passos).toHaveCount(1);
-  const passo = passos.first();
+  await expect(passos).toHaveCount(2); // analisar_url (AG-16) e o veredito
+  const passo = passos.last();
   await expect(passo.locator("code.passo__tool")).toHaveText("registrar_veredito");
   await expect(passo).toContainText("Deu certo");
   await expect(passo.locator(".passo__latencia")).toHaveText(/^\d[\d.]* ms$/);
