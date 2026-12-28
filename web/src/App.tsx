@@ -3,6 +3,7 @@ import type { ApiAnalises, ApiMural } from "./api/tipos";
 import { escolherApi, muralHabilitado as muralNoAmbiente } from "./api";
 import { CenaAbertura } from "./componentes/CenaAbertura";
 import { Marca } from "./componentes/Marca";
+import { TelaAjuda } from "./componentes/TelaAjuda";
 import { TelaAnalise } from "./componentes/TelaAnalise";
 import { TelaDetalhe } from "./componentes/TelaDetalhe";
 import { TelaHistorico } from "./componentes/TelaHistorico";
@@ -65,6 +66,9 @@ export function App({
             <a href="#/historico" aria-current={rota.tela === "historico" ? "page" : undefined}>
               Histórico
             </a>
+            <a href="#/ajuda" aria-current={rota.tela === "ajuda" ? "page" : undefined}>
+              Já caí no golpe
+            </a>
             {muralHabilitado && (
               <a href="#/mural" aria-current={rota.tela === "mural" ? "page" : undefined}>
                 Mural de golpes
@@ -92,6 +96,7 @@ export function App({
           </div>
         )}
         {rota.tela === "historico" && <TelaHistorico api={api} aviso={aviso} />}
+        {rota.tela === "ajuda" && <TelaAjuda />}
         {rota.tela === "mural" && <TelaMural api={apiMural} />}
         {rota.tela === "detalhe" && (
           <TelaDetalhe

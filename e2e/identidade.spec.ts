@@ -90,7 +90,7 @@ test("I8a: Tab sai da barra direto para o formulário, sem passar pela cena", as
     .evaluate((el) => el.querySelectorAll("a, button, input, textarea, [tabindex]").length);
   expect(focaveisNaCena).toBe(0);
 
-  await page.getByRole("link", { name: "Histórico" }).focus();
+  await page.getByRole("link", { name: "Já caí no golpe" }).focus(); // último item da barra
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Detalhes de privacidade" })).toBeFocused();
 });

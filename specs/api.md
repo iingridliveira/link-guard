@@ -26,6 +26,14 @@ API-04 a API-11 são decisões do Samuel em resposta à revisão do PR #2 (Ingri
 | API-11 | Quando uma análise tiver mais de `RETENCAO_TEXTO_DIAS` dias (padrão 30), o backend deve gravar `texto = null` nela, mantendo `url_analisada`, `outras_urls`, `veredito` e os tool calls; as rotas devem devolver `texto: null` para essas análises (ADR-0001).                                                                                                               | Teste em `backend/tests/` da rotina de limpeza (job que roda `UPDATE analises SET texto = NULL WHERE criada_em < now() - RETENCAO_TEXTO_DIAS`): com relógio simulado, análise antiga fica com `texto` nulo e `veredito` igual; análise recente não muda; `GET /api/analises/:id` devolve `texto: null` | S2              |
 | API-12 | O backend deve enviar `X-Content-Type-Options: nosniff` em toda resposta e `Cache-Control: private, no-store` nas rotas `/api/analises`, inclusive nos erros.                                                                                                                                                                                                                | Teste em `backend/tests/app.test.ts` com resposta de sucesso, de erro e de outra rota                                                                                                                                                                                                                  | S2              |
 
+### API-13 — Demora na análise pelo site (complementa a API-08)
+
+O site desiste do `POST /api/analises` depois de 90 s e mostra o código `DEMOROU`, gerado só no cliente, como o
+`SEM_CONEXAO`. Ele não oferece nova tentativa: o servidor pode ter gravado a análise, então a mensagem aponta o histórico.
+Reenviar o mesmo texto depois de uma demora, ou de um envio cancelado por edição, pede uma confirmação antes.
+São 90 s, e não os 20 s da API-06, porque o Render gratuito hiberna e o tempo de acordar vem antes de a API receber o pedido.
+Verificado em `web/tests/api.test.ts`, `web/tests/erro-analise.test.tsx` e `web/tests/tela-analise.test.tsx`.
+
 ## Limitações aceitas
 
 - `X-Cliente-Id` não é autenticação: quem tiver o UUID lê e apaga as análises daquele cliente. É um risco aceito para o projeto.

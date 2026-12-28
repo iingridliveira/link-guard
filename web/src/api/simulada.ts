@@ -7,7 +7,9 @@
 // (prévia de uso único, 422 para análise não elegível, 409 para domínio já publicado).
 import { analyzeUrlForAgent, extractUrls } from "@link-guard/analyzer";
 import {
+  contarCaracteres,
   ErroApi,
+  LIMITE_TEXTO,
   podePublicarNoMural,
   type AlertaMural,
   type Analise,
@@ -169,7 +171,9 @@ export function criarApiSimulada({
     async criarAnalise(texto, signal) {
       await esperar(atrasoMs, signal);
       for (const [gatilho, erro] of GATILHOS) if (texto.includes(gatilho)) throw erro();
-      if (texto.length > 5000) throw new ErroApi(400, "TEXTO_LONGO", MENSAGENS.TEXTO_LONGO);
+      if (contarCaracteres(texto) > LIMITE_TEXTO) {
+        throw new ErroApi(400, "TEXTO_LONGO", MENSAGENS.TEXTO_LONGO);
+      }
       const urls = extractUrls(texto);
       if (urls.length === 0) throw new ErroApi(400, "SEM_LINK", MENSAGENS.SEM_LINK);
       exigirBanco();
@@ -195,6 +199,10 @@ export function criarApiSimulada({
       const i = historico.findIndex((a) => a.id === id);
       if (i === -1) throw naoEncontrada();
       historico.splice(i, 1);
+      // Como o ON DELETE CASCADE do banco: a prévia some junto; o alerta já publicado continua.
+      for (const [chave, proposta] of propostas) {
+        if (proposta.analiseId === id) propostas.delete(chave);
+      }
     },
     async criarProposta(analiseId, signal) {
       await esperar(atrasoMs / 3, signal);

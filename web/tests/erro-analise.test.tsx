@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TelaAnalise } from "../src/componentes/TelaAnalise";
@@ -97,6 +97,7 @@ describe("AL-10: falha na análise", () => {
     [400, "TEXTO_LONGO", "O texto é longo demais. Envie até 5.000 caracteres."],
     [400, "CORPO_INVALIDO", "Não foi possível ler o pedido."],
     [500, "ERRO_INTERNO", "Ocorreu um erro inesperado."],
+    [0, "DEMOROU", "O servidor demorou demais para responder."],
   ])(
     "AL-10/API-08: %i %s mostra a mensagem e não oferece nova tentativa",
     async (status, codigo, mensagem) => {
@@ -129,6 +130,31 @@ describe("AL-10: falha na análise", () => {
     await usuario.click(liberado);
     expect(await screen.findByRole("heading", { name: /resultado/i })).toBeInTheDocument();
     expect(chamadas).toHaveLength(2);
+  });
+
+  it("API-08: no 429, o botão Analisar também espera, mesmo depois de editar a mensagem", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { api, chamadas } = apiEmSequencia([
+      new ErroApi(429, "LIMITE_EXCEDIDO", "Muitos pedidos em pouco tempo.", 30),
+      ANALISE,
+    ]);
+    render(<TelaAnalise api={api} />);
+    const usuario = await enviar(userEvent.setup({ advanceTimers: vi.advanceTimersByTime }));
+    await screen.findByRole("alert");
+    const botao = screen.getByRole("button", { name: "Analisar" });
+    const campo = screen.getByLabelText(/mensagem recebida/i);
+    expect(botao).toBeDisabled();
+    expect(botao).toHaveAccessibleDescription(/de novo em \d+ s/i);
+
+    await usuario.type(campo, "!");
+    expect(botao).toBeDisabled();
+    fireEvent.submit(campo.closest("form")!);
+    expect(chamadas).toHaveLength(1);
+
+    await act(async () => {
+      vi.advanceTimersByTime(31_000);
+    });
+    expect(botao).toBeEnabled();
   });
 
   it("AL-10: move o foco para a mensagem de erro, para leitor de tela e teclado", async () => {

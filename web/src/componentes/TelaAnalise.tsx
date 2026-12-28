@@ -1,7 +1,9 @@
 import { analyzeLink, extractUrls } from "@link-guard/analyzer";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
+  contarCaracteres,
   ErroApi,
+  LIMITE_TEXTO,
   MENSAGEM_GENERICA,
   type Analise,
   type ApiAnalises,
@@ -10,13 +12,14 @@ import {
 import { ErroAnalise } from "./ErroAnalise";
 import { EtapasAnalise, type Etapa } from "./EtapasAnalise";
 import { PublicarNoMural } from "./PublicarNoMural";
+import { LinkAjuda } from "./LinkAjuda";
+import { OutrosLinks } from "./OutrosLinks";
+import { useSegundosRestantes } from "./useSegundosRestantes";
 import { Veredito } from "./Veredito";
 
 // Página que a dupla atualiza sem publicar o site de novo (provedor atual, o que é guardado e por quanto tempo).
 const URL_PRIVACIDADE =
   "https://github.com/iingridliveira/link-guard/blob/main/docs/PRIVACIDADE.md";
-
-const LIMITE = 5000;
 
 type Estado =
   | { fase: "inicial" }
@@ -52,22 +55,55 @@ export function TelaAnalise({
 }) {
   const [texto, setTexto] = useState("");
   const [estado, setEstado] = useState<Estado>({ fase: "inicial" });
-  const pedidoAtual = useRef(0);
+  // Fim do Retry-After; fica fora do `estado` para editar a mensagem não furar a espera (API-08).
+  const [liberaEm, setLiberaEm] = useState(0);
+  const restantes = useSegundosRestantes(liberaEm);
+  // API-13: mensagem cujo envio o servidor pode ter gravado sem a pessoa ver a resposta. Reenviar o mesmo
+  // texto pede confirmação, para não duplicar a análise e o custo.
+  const [textoIncerto, setTextoIncerto] = useState<string | null>(null);
+  const [confirmarReenvio, setConfirmarReenvio] = useState(false);
+  const pedidoAtual = useRef<AbortController | null>(null);
+  const idEspera = useId();
   const idCampo = useId();
   const idAjuda = useId();
   const idAviso = useId();
   const carregando = estado.fase === "carregando";
+  const vazio = texto.trim() === "";
+  const tamanho = contarCaracteres(texto);
+
+  useEffect(() => () => pedidoAtual.current?.abort(), []);
+
+  /** O resultado na tela é sempre o da mensagem no campo: ao editar, o anterior (ou pendente) sai. */
+  function aoEditar(novo: string) {
+    if (carregando) setTextoIncerto(texto);
+    setConfirmarReenvio(false);
+    pedidoAtual.current?.abort();
+    pedidoAtual.current = null;
+    setTexto(novo);
+    setEstado({ fase: "inicial" });
+  }
 
   async function analisar() {
-    if (texto.trim() === "" || carregando) return;
-    const pedido = ++pedidoAtual.current;
+    if (vazio || carregando || Date.now() < liberaEm) return;
+    if (texto.trim() === textoIncerto?.trim() && !confirmarReenvio) {
+      setConfirmarReenvio(true);
+      return;
+    }
+    const pedido = new AbortController();
+    pedidoAtual.current = pedido;
+    setTextoIncerto(null);
+    setConfirmarReenvio(false);
     setEstado({ fase: "carregando", etapas: etapasIniciais(texto) });
     try {
-      const analise = await api.criarAnalise(texto);
+      const analise = await api.criarAnalise(texto, pedido.signal);
       if (pedido === pedidoAtual.current) setEstado({ fase: "resultado", analise });
     } catch (err) {
+      if (pedido !== pedidoAtual.current) return;
       const erro = err instanceof ErroApi ? err : new ErroApi(0, "ERRO_INTERNO", MENSAGEM_GENERICA);
-      if (pedido === pedidoAtual.current) setEstado({ fase: "erro", erro, recebidoEm: Date.now() });
+      if (erro.codigo === "DEMOROU") setTextoIncerto(texto);
+      const recebidoEm = Date.now();
+      setLiberaEm(recebidoEm + (erro.retryAfterSegundos ?? 0) * 1000);
+      setEstado({ fase: "erro", erro, recebidoEm });
     }
   }
 
@@ -81,7 +117,7 @@ export function TelaAnalise({
       <form className="formulario" onSubmit={aoEnviar} noValidate>
         <label htmlFor={idCampo}>Mensagem recebida</label>
         <p id={idAjuda} className="ajuda">
-          Cole o texto inteiro, com o link. Até {LIMITE.toLocaleString("pt-BR")} caracteres.
+          Cole o texto inteiro, com o link. Até {LIMITE_TEXTO.toLocaleString("pt-BR")} caracteres.
         </p>
         {/* ADR-0001 ("Aviso antes de analisar"): neutro quanto ao provedor de LLM, escolhido por env no backend. */}
         <p id={idAviso} className="ajuda aviso-envio">
@@ -96,24 +132,45 @@ export function TelaAnalise({
           id={idCampo}
           aria-describedby={`${idAjuda} ${idAviso}`}
           value={texto}
-          onChange={(e) => setTexto(e.target.value)}
+          onChange={(e) => aoEditar(e.target.value)}
           rows={6}
           placeholder="Ex.: Seu Pix foi bloqueado. Regularize em https://..."
         />
         <div className="formulario__rodape">
-          <span className={texto.length > LIMITE ? "contador contador--excedido" : "contador"}>
-            {texto.length.toLocaleString("pt-BR")}/{LIMITE.toLocaleString("pt-BR")}
+          <span className={tamanho > LIMITE_TEXTO ? "contador contador--excedido" : "contador"}>
+            {tamanho.toLocaleString("pt-BR")}/{LIMITE_TEXTO.toLocaleString("pt-BR")}
           </span>
-          <button type="submit" disabled={carregando}>
-            {carregando ? "Analisando…" : "Analisar"}
+          <button
+            type="submit"
+            disabled={carregando || vazio || restantes > 0}
+            aria-describedby={idEspera}
+          >
+            {carregando ? "Analisando…" : confirmarReenvio ? "Enviar mesmo assim" : "Analisar"}
           </button>
         </div>
+        <p id={idEspera} className="ajuda">
+          {restantes > 0
+            ? `Você poderá analisar de novo em ${restantes} s.`
+            : vazio
+              ? "Cole uma mensagem para liberar a análise."
+              : ""}
+        </p>
       </form>
+
+      <p role="status" className="ajuda">
+        {confirmarReenvio
+          ? "Esta mensagem já foi enviada e o resultado pode estar no histórico. Enviar de novo cria outra análise."
+          : textoIncerto !== null &&
+            estado.fase !== "erro" &&
+            "O envio anterior pode ter sido concluído. Se foi, o resultado está no histórico."}
+      </p>
 
       {estado.fase === "carregando" && <EtapasAnalise etapas={estado.etapas} />}
       {estado.fase === "resultado" && (
         <>
           <Veredito analise={estado.analise} />
+          <OutrosLinks texto={texto} />
+          <LinkAjuda />
           {mural && (
             <PublicarNoMural key={estado.analise.id} api={mural} analise={estado.analise} />
           )}
