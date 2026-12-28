@@ -4,7 +4,7 @@
  * in plain Node and reusable from the content script, background worker, and popup.
  */
 
-import { getDomain, getDomainWithoutSuffix, getPublicSuffix, getSubdomain } from "tldts";
+import { getDomain, getDomainWithoutSuffix, getPublicSuffix, getSubdomain, parse } from "tldts";
 import catalogo from "../../../data/brands.json" with { type: "json" };
 
 export type Verdict = "safe" | "suspicious" | "dangerous";
@@ -289,10 +289,104 @@ function decodeHostnameLabels(hostname: string): string {
     .join(".");
 }
 
-/** Extracts a bare domain-looking token from arbitrary link text, if present. */
-function extractDomainFromText(text: string): string | null {
-  const match = text.match(/\b([a-z0-9-]+\.)+[a-z]{2,}\b/i);
-  return match ? match[0].toLowerCase() : null;
+/** Zero-width characters, soft hyphens and similar: the reader sees the text without them. */
+const INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}]+/gu;
+
+/** Dots that browsers accept as "." in a host name (UTS #46). */
+const FULL_WIDTH_DOT = /[\u3002\uff0e\uff61]/gu;
+
+/**
+ * Finds the first credible displayed host that disagrees with the actual destination.
+ * Reads the text as a person sees it (invisible characters removed) and also with those characters
+ * as separators, so they can neither split a domain nor glue it to the next word.
+ */
+function findDisplayedMismatch(text: string, destination: string): string | undefined {
+  const readable = text.replace(FULL_WIDTH_DOT, ".");
+  const visible = readable.replace(INVISIBLE, "");
+  const found = findMismatchInText(visible, destination);
+  if (found !== undefined || visible === readable) return found;
+  return findMismatchInText(readable.replace(INVISIBLE, " "), destination);
+}
+
+/**
+ * An address anywhere in the text: optional scheme plus dotted labels. Whatever surrounds it (":", "/",
+ * "#", "...") is just a boundary, so no punctuation glued to the address can hide it.
+ */
+const ADDRESS =
+  /(?:(https?:\/\/)|(?<![\p{L}\p{M}\p{N}-]))([\p{L}\p{M}\p{N}-]+(?:\.[\p{L}\p{M}\p{N}-]+)+)/giu;
+
+/** Port, path, query and fragment: they belong to the address before them and are not read as another. */
+const ADDRESS_TAIL = /(?::\d+(?![\p{L}\p{N}]))?(?:[/?#][^\s"'<>|,;()[\]{}*]*)?/uy;
+
+/** DNS limit; also keeps a hostile text with thousands of dots from freezing the page. */
+const MAX_HOST_LENGTH = 253;
+
+const WORD = /[\p{L}\p{N}]/u;
+const FILE_NAME = /^(?:(?:readme|changelog|contributing|license)\.md|[^.]+\.(?:py|sh))$/i;
+
+function findMismatchInText(rawText: string, destination: string): string | undefined {
+  // Browsers read "\" as "/" in http(s) addresses, so it cannot be used to hide the host.
+  const text = rawText.replace(/\\/g, "/");
+  const address = new RegExp(ADDRESS);
+  for (let match = address.exec(text); match; match = address.exec(text)) {
+    const scheme = match[1] ?? "";
+    const labels = match[2] ?? "";
+    const start = match.index;
+    const isEmail =
+      !scheme && /[\p{L}\p{N}._+-]@$/u.test(text.slice(Math.max(0, start - 2), start));
+    if (isEmail) continue;
+
+    const found =
+      (scheme && hostWithUserInfo(text, start)) || displayedHost(labels, start + scheme.length);
+    if (!found) continue;
+    const { hostname, end } = found;
+
+    ADDRESS_TAIL.lastIndex = end;
+    const tail = ADDRESS_TAIL.exec(text)?.[0] ?? "";
+    const explicit = scheme !== "" || /^www\./i.test(labels);
+    if (!explicit && !isOfficialHostname(hostname)) {
+      // FP-02: without a clear sign of being an address, it only counts when it is the whole text.
+      const alone = !WORD.test(text.slice(0, start)) && !WORD.test(text.slice(end + tail.length));
+      if (!alone || (!/\w/.test(tail) && FILE_NAME.test(hostname))) continue;
+    }
+    if (hostname !== destination && !destination.endsWith(`.${hostname}`)) return hostname;
+    address.lastIndex = end + tail.length;
+  }
+  return undefined;
+}
+
+/** "https://user@host": the browser goes to what comes after the "@". */
+function hostWithUserInfo(text: string, start: number) {
+  const authority = /^https?:\/\/[^\s/?#]*@[^\s/?#]+/i.exec(text.slice(start))?.[0];
+  if (!authority || !URL.canParse(authority)) return undefined;
+  const hostname = normalizeHostname(new URL(authority).hostname);
+  return isRegistrable(hostname) ? { hostname, end: start + authority.length } : undefined;
+}
+
+function isRegistrable(hostname: string): boolean {
+  const { isIcann, domain } = parse(hostname);
+  return Boolean(isIcann && domain);
+}
+
+/** Longest valid host at the start of the labels: "paypal.com-entre" and "paypal.com.Entre" show paypal.com. */
+function displayedHost(
+  labels: string,
+  start: number,
+): { hostname: string; end: number } | undefined {
+  const offset = /^-*/.exec(labels)?.[0].length ?? 0;
+  let candidate = labels.slice(offset, offset + MAX_HOST_LENGTH);
+  while (candidate.includes(".")) {
+    const lastDot = candidate.lastIndexOf(".");
+    const last = candidate.slice(lastDot + 1);
+    // Only a punycode suffix can contain a hyphen.
+    const shown = /^xn--/i.test(last) ? candidate : candidate.replace(/-[^.]*$/, "");
+    if (URL.canParse(`https://${shown}`)) {
+      const hostname = normalizeHostname(new URL(`https://${shown}`).hostname);
+      if (isRegistrable(hostname)) return { hostname, end: start + offset + shown.length };
+    }
+    candidate = candidate.slice(0, lastDot);
+  }
+  return undefined;
 }
 
 function addReason(
@@ -502,8 +596,8 @@ export function analyzeLink(rawUrl: string, linkText?: string): LinkAnalysisResu
   }
 
   if (linkText) {
-    const textDomain = extractDomainFromText(linkText);
-    if (textDomain && textDomain !== hostname && !hostname.endsWith(`.${textDomain}`)) {
+    const textDomain = findDisplayedMismatch(linkText, hostname);
+    if (textDomain) {
       addReason(
         reasons,
         score,
