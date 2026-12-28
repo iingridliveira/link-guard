@@ -19,5 +19,11 @@
 | AL-09 | Se a URL apontar para `localhost`, IP privado, IP de link-local ou porta diferente de 80/443, então o sistema deve recusar a análise de página sem acessá-la e explicar o motivo. A checagem vale para o IP obtido ao resolver o DNS, e a conexão deve usar esse mesmo IP (contra DNS rebinding). |
 | AL-10 | Se a análise falhar, então o frontend deve mostrar `erro.mensagem` sem perder o texto digitado e, só nos códigos em que a API-08 permite nova tentativa, a opção "Tentar de novo".                                                                                                                |
 | AL-11 | O sistema deve concluir 95% das análises em até 15 segundos, abaixo do corte de 20 s da API-06, medido pela latência registrada no runner dos evals (`npm run evals`).                                                                                                                            |
-| AL-12 | O site deve oferecer, no menu e depois de cada resultado, orientações fixas para quem já fez um Pix, passou senha, passou dados do cartão, instalou um aplicativo ou só clicou, sem pedir dados e sem depender da API. Não deve prometer a devolução do dinheiro.                                 |
-| AL-13 | Quando a mensagem tiver mais de um link, o site deve aplicar as regras locais aos demais, no navegador, e mostrar quais têm sinais de golpe, deixando claro que só o primeiro teve a análise completa.                                                                                            |
+
+## Ajuda e demais links (site)
+
+- **AL-12:** O site deve oferecer, no menu e depois de cada resultado, orientações fixas para quem já fez um Pix, passou senha,
+  passou dados do cartão, instalou um aplicativo ou só clicou, sem pedir dados e sem depender da API. Não deve prometer a
+  devolução do dinheiro.
+- **AL-13:** Quando a mensagem tiver mais de um link, o site deve aplicar as regras locais aos demais, no navegador, e mostrar
+  quais têm sinais de golpe, deixando claro que só o primeiro teve a análise completa.
