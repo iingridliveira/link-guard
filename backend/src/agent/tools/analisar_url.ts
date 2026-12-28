@@ -21,7 +21,7 @@ function cortar(valor: unknown): unknown {
 export const analisarUrl: Tool<typeof Parametros> = {
   name: "analisar_url",
   description:
-    "Analisa uma URL com as regras locais de detecção (marca imitada, TLD suspeito, homógrafo, domínio oficial). Use em toda URL da mensagem antes de concluir. Devolve classificação, pontuação, motivos, host e domínios oficiais da marca imitada.",
+    "Analisa uma URL com as regras locais de detecção (marca imitada, TLD suspeito, homógrafo, domínio oficial). Use sempre na URL principal, copiada exatamente como veio, antes de concluir. Devolve classificação, pontuação, motivos, host e domínios oficiais da marca imitada.",
   parametros: Parametros,
   executar: ({ url }) => {
     try {

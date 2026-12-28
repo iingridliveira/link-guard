@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { clienteIdDe } from "../app.js";
+import { comBanco } from "../db/com-banco.js";
 import type { Repositorio } from "../db/repositorio.js";
 import type { PublicacaoPublica, RepositorioMural } from "../db/mural.js";
 import { desarmarDominio, LIMITE_MURAL } from "../db/mural.js";
@@ -39,16 +40,6 @@ export interface DepsMural {
 const PropostaSchema = z.strictObject({ analise_id: z.uuid() });
 const PublicacaoSchema = z.strictObject({ proposta_id: z.uuid(), confirmado: z.literal(true) });
 
-/** HI-04: falha do banco vira 503 BANCO_INDISPONIVEL. */
-async function comBanco<T>(fn: () => Promise<T>): Promise<T> {
-  try {
-    return await fn();
-  } catch (err) {
-    if (err instanceof ErroApi) throw err;
-    throw new ErroApi(503, "BANCO_INDISPONIVEL");
-  }
-}
-
 /** DTO público: sem id interno, análise, cliente ou proposta. */
 function publico(p: PublicacaoPublica) {
   return { dominio: p.dominio, marca: p.marca, aviso: p.aviso, publicada_em: p.publicada_em };
@@ -65,7 +56,8 @@ export function registrarRotasMural(app: FastifyInstance, deps: DepsMural): void
     criarLimitador({
       limitePorIpMin: deps.limitePorIpMin ?? 20,
       tetoDiario: deps.tetoDiario ?? TETO_DIARIO_MURAL,
-      contarDoDia: (desde) => comBanco(() => mural.contarPublicacoesDesde(desde)),
+      contarDoDia: (desde) =>
+        comBanco(app.log, "contar_publicacoes", () => mural.contarPublicacoesDesde(desde)),
       agora: agoraFn,
     });
 
@@ -88,7 +80,9 @@ export function registrarRotasMural(app: FastifyInstance, deps: DepsMural): void
     const liberar = await limitador.verificar(clienteId, req.ip);
     try {
       // API-03: de outro cliente = inexistente.
-      const analise = await comBanco(() => repo.buscar(clienteId, corpo.data.analise_id));
+      const analise = await comBanco(req.log, "buscar_analise", () =>
+        repo.buscar(clienteId, corpo.data.analise_id),
+      );
       if (!analise) throw new ErroApi(404, "NAO_ENCONTRADA");
 
       const v = analise.veredito;
@@ -107,7 +101,7 @@ export function registrarRotasMural(app: FastifyInstance, deps: DepsMural): void
       const agora = new Date(agoraFn());
       // Conteúdo 100% derivado: aviso fixo + domínio registrável + marca do catálogo. Nenhum texto da
       // análise, do agente ou do usuário entra aqui, e nenhuma chamada extra ao LLM é feita.
-      const resultado = await comBanco(async () => {
+      const resultado = await comBanco(req.log, "propor_publicacao", async () => {
         await mural.apagarPropostasExpiradas(agora, LOTE_LIMPEZA_OPORTUNISTA);
         return mural.proporPublicacao({
           clienteId,
@@ -146,7 +140,7 @@ export function registrarRotasMural(app: FastifyInstance, deps: DepsMural): void
 
     const liberar = await limitador.verificar(clienteId, req.ip);
     try {
-      const r = await comBanco(() =>
+      const r = await comBanco(req.log, "confirmar_publicacao", () =>
         mural.confirmarPublicacao(clienteId, corpo.data.proposta_id, new Date(agoraFn())),
       );
       if (!r.ok) {
@@ -170,7 +164,9 @@ export function registrarRotasMural(app: FastifyInstance, deps: DepsMural): void
     try {
       const agora = agoraFn();
       if (cacheLeitura === null || cacheLeitura.expiraEm <= agora) {
-        const itens = (await comBanco(() => mural.listarPublicas(LIMITE_MURAL))).map(publico);
+        const itens = (
+          await comBanco(req.log, "listar_mural", () => mural.listarPublicas(LIMITE_MURAL))
+        ).map(publico);
         if (cacheTtlMs <= 0) return { itens };
         cacheLeitura = { itens, expiraEm: agora + cacheTtlMs };
       }

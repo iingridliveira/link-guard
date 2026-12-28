@@ -1,5 +1,6 @@
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
+import type { FastifyBaseLogger } from "fastify";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
@@ -13,8 +14,11 @@ import {
   type PedidoAnalise,
   type ResultadoAnalise,
 } from "../src/agent/porta.js";
+import { comBanco } from "../src/db/com-banco.js";
 import { criarRepositorio, type Repositorio } from "../src/db/repositorio.js";
 import * as schema from "../src/db/schema.js";
+import { ErroApi } from "../src/erros.js";
+import type { Limitador } from "../src/limites.js";
 import { registrarRotasAnalises } from "../src/rotas/analises.js";
 
 const ErroSchema = z.object({
@@ -63,7 +67,7 @@ function espiao(): Analisador & { chamadas: number } {
 
 async function criar(
   analisador: Analisador,
-  opcoes: { repo?: Repositorio; timeoutMs?: number } = {},
+  opcoes: { repo?: Repositorio; timeoutMs?: number; limitador?: Limitador } = {},
 ) {
   return buildApp({
     config: carregarConfig({}),
@@ -73,6 +77,7 @@ async function criar(
         repo: opcoes.repo ?? repo,
         analisador,
         timeoutMs: opcoes.timeoutMs,
+        limitador: opcoes.limitador,
       }),
   });
 }
@@ -399,6 +404,43 @@ describe("POST /api/analises", () => {
     expect(ErroSchema.parse(res.json()).erro.codigo).toBe("LLM_INDISPONIVEL");
     expect(sinal?.aborted).toBe(true);
     expect(await repo.listar(cliente)).toEqual([]);
+  });
+
+  it("API-06: limite diário lento conta no prazo: 503, IA não chamada e reserva devolvida", async () => {
+    const analisador = espiao();
+    const liberar = vi.fn();
+    let responder: (l: () => void) => void = () => {};
+    const app = await criar(analisador, {
+      timeoutMs: 20,
+      limitador: { verificar: () => new Promise((r) => (responder = r)) },
+    });
+    const res = await post(app, randomUUID(), { texto: TEXTO });
+    expect(res.statusCode).toBe(503);
+    expect(ErroSchema.parse(res.json()).erro.codigo).toBe("LLM_INDISPONIVEL");
+    expect(analisador.chamadas).toBe(0);
+    responder(liberar); // o banco responde tarde demais
+    await vi.waitFor(() => expect(liberar).toHaveBeenCalledTimes(1));
+  });
+
+  it("HI-04: a falha do banco vai para o log com a operação e o código, sem dados do pedido", async () => {
+    const error = vi.fn();
+    const falha = new Error("insert into analises values ('dado-sentinela')", {
+      cause: { code: "ECONNREFUSED" },
+    });
+    await expect(
+      comBanco({ error } as unknown as FastifyBaseLogger, "criar_analise", () =>
+        Promise.reject(falha),
+      ),
+    ).rejects.toMatchObject({ status: 503, codigo: "BANCO_INDISPONIVEL" });
+    expect(error.mock.calls).toEqual([
+      [{ operacao: "criar_analise", codigoBanco: "ECONNREFUSED" }, "falha ao acessar o banco"],
+    ]);
+
+    const limite = new ErroApi(429, "LIMITE_EXCEDIDO");
+    await expect(
+      comBanco({ error } as unknown as FastifyBaseLogger, "x", () => Promise.reject(limite)),
+    ).rejects.toBe(limite);
+    expect(error).toHaveBeenCalledTimes(1);
   });
 
   it("HI-04: banco fora ao gravar → 503 BANCO_INDISPONIVEL", async () => {

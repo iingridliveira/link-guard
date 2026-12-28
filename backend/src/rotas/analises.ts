@@ -1,7 +1,9 @@
 import { extractUrls } from "@link-guard/analyzer";
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyBaseLogger, FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { AnalisadorIndisponivel, type Analisador, type ResultadoAnalise } from "../agent/porta.js";
+import { VereditoSchema } from "../agent/tools/registrar_veredito.js";
+import { comBanco } from "../db/com-banco.js";
 import type { Repositorio } from "../db/repositorio.js";
 import { clienteIdDe } from "../app.js";
 import { ErroApi } from "../erros.js";
@@ -47,14 +49,7 @@ function semNul(v: unknown): unknown {
 
 // specs/api.md, tipos `Veredito` e `ToolCall`: a saída do analisador é confiada só depois de validada.
 const ResultadoSchema = z.object({
-  veredito: z.object({
-    classificacao: z.enum(["dangerous", "suspicious", "safe", "inconclusive", "refused"]),
-    confianca: z.number().min(0).max(1),
-    marca_imitada: z.string().max(200).nullable(),
-    motivos: z.array(z.string().max(500)).min(1).max(5),
-    recomendacao: z.string().max(1000),
-    sinais_de_manipulacao: z.boolean(),
-  }),
+  veredito: VereditoSchema,
   tokens_entrada: z.number().int().min(0),
   tokens_saida: z.number().int().min(0),
   custo_usd: z.number().min(0),
@@ -73,13 +68,35 @@ const ResultadoSchema = z.object({
   ),
 });
 const IdSchema = z.uuid();
-/** HI-04: qualquer falha ao falar com o banco vira 503 BANCO_INDISPONIVEL. */
-async function comBanco<T>(fn: () => Promise<T>): Promise<T> {
+
+/**
+ * Espera `reserva` por até `ms`. Se ela chegar depois, é devolvida na hora: ninguém mais vai usá-la, e
+ * presa ela contaria no teto diário para sempre.
+ */
+async function dentroDoPrazo(
+  log: FastifyBaseLogger,
+  reserva: Promise<() => void>,
+  ms: number,
+): Promise<() => void> {
+  let timer: NodeJS.Timeout | undefined;
+  let desistiu = false;
+  void reserva.then(
+    (liberar) => {
+      if (desistiu) liberar();
+    },
+    () => {},
+  );
+  const limite = new Promise<never>((_, rejeitar) => {
+    timer = setTimeout(() => {
+      desistiu = true;
+      log.warn({ etapa: "limite_diario" }, "pedido passou do prazo antes da análise");
+      rejeitar(new ErroApi(503, "LLM_INDISPONIVEL")); // API-06: o pedido passou do prazo
+    }, ms);
+  });
   try {
-    return await fn();
-  } catch (err) {
-    if (err instanceof ErroApi) throw err; // ex.: 429 do limitador
-    throw new ErroApi(503, "BANCO_INDISPONIVEL");
+    return await Promise.race([reserva, limite]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -92,6 +109,8 @@ export function registrarRotasAnalises(app: FastifyInstance, deps: DepsAnalises)
     new Date(a.criada_em).getTime() < agoraFn() - prazoMs ? { ...a, texto: null } : a;
 
   app.post("/api/analises", async (req, reply) => {
+    // API-06: o prazo é do pedido inteiro; a consulta ao limite diário já conta.
+    const fim = performance.now() + timeoutMs;
     const clienteId = clienteIdDe(req);
     const corpo = CorpoSchema.safeParse(req.body);
     if (!corpo.success) throw new ErroApi(400, "CORPO_INVALIDO");
@@ -103,10 +122,12 @@ export function registrarRotasAnalises(app: FastifyInstance, deps: DepsAnalises)
     // API-07, API-10: antes de chamar o LLM; só pedidos válidos gastam cota.
     const limitador = deps.limitador;
     const liberar = limitador
-      ? await comBanco(() => limitador.verificar(clienteId, req.ip))
+      ? await comBanco(req.log, "verificar_limite", () =>
+          dentroDoPrazo(req.log, limitador.verificar(clienteId, req.ip), timeoutMs),
+        )
       : () => {};
     try {
-      return await analisar(reply, clienteId, texto, url, outras.length);
+      return await analisar(reply, clienteId, texto, url, outras.length, fim);
     } finally {
       liberar(); // solta a reserva do teto diário, com ou sem erro
     }
@@ -118,15 +139,19 @@ export function registrarRotasAnalises(app: FastifyInstance, deps: DepsAnalises)
     texto: string,
     url: string,
     outrasUrls: number,
+    fim: number,
   ) {
     // AG-15, API-06: erro do analisador ou mais de 20 s → 503 e nada gravado.
     const controle = new AbortController();
     let timer: NodeJS.Timeout | undefined;
     const limite = new Promise<never>((_, rejeitar) => {
-      timer = setTimeout(() => {
-        controle.abort();
-        rejeitar(new Error("tempo esgotado"));
-      }, timeoutMs);
+      timer = setTimeout(
+        () => {
+          controle.abort();
+          rejeitar(new Error("tempo esgotado"));
+        },
+        Math.max(0, fim - performance.now()),
+      );
     });
     let resultado: ResultadoAnalise;
     let etapa: "analisador" | "validacao_resultado" = "analisador";
@@ -169,7 +194,7 @@ export function registrarRotasAnalises(app: FastifyInstance, deps: DepsAnalises)
       clearTimeout(timer);
     }
 
-    const analise = await comBanco(() =>
+    const analise = await comBanco(reply.log, "criar_analise", () =>
       repo.criar(clienteId, {
         ...resultado,
         texto,
@@ -185,14 +210,20 @@ export function registrarRotasAnalises(app: FastifyInstance, deps: DepsAnalises)
 
   app.get("/api/analises", async (req) => {
     const clienteId = clienteIdDe(req);
-    return { itens: (await comBanco(() => repo.listar(clienteId))).map(comPrazo) };
+    return {
+      itens: (await comBanco(req.log, "listar_analises", () => repo.listar(clienteId))).map(
+        comPrazo,
+      ),
+    };
   });
 
   app.get("/api/analises/:id", async (req) => {
     const clienteId = clienteIdDe(req);
     const id = IdSchema.safeParse((req.params as { id: string }).id);
     if (!id.success) throw new ErroApi(404, "NAO_ENCONTRADA");
-    const analise = await comBanco(() => repo.buscar(clienteId, id.data));
+    const analise = await comBanco(req.log, "buscar_analise", () =>
+      repo.buscar(clienteId, id.data),
+    );
     if (!analise) throw new ErroApi(404, "NAO_ENCONTRADA"); // API-03
     return comPrazo(analise);
   });
@@ -201,7 +232,7 @@ export function registrarRotasAnalises(app: FastifyInstance, deps: DepsAnalises)
     const clienteId = clienteIdDe(req);
     const id = IdSchema.safeParse((req.params as { id: string }).id);
     if (!id.success) throw new ErroApi(404, "NAO_ENCONTRADA");
-    const apagou = await comBanco(() => repo.apagar(clienteId, id.data));
+    const apagou = await comBanco(req.log, "apagar_analise", () => repo.apagar(clienteId, id.data));
     if (!apagou) throw new ErroApi(404, "NAO_ENCONTRADA"); // API-03, HI-06
     return reply.code(204).send();
   });

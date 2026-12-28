@@ -49,13 +49,15 @@ describe("analisador real na API (S3d)", () => {
     expect(res.statusCode).toBe(201);
     const criada = res.json();
     expect(criada.veredito.classificacao).toBe("dangerous");
-    expect(criada.tokens_entrada).toBe(100);
+    // Provedor falso não cobra nada: tokens e custo zerados.
+    expect([criada.tokens_entrada, criada.tokens_saida, criada.custo_usd]).toEqual([0, 0, 0]);
     const detalhe = await app.inject({
       method: "GET",
       url: `/api/analises/${criada.id}`,
       headers: { "x-cliente-id": cliente },
     });
     expect(detalhe.json().tool_calls.map((t: { tool: string }) => t.tool)).toEqual([
+      "analisar_url",
       "registrar_veredito",
     ]);
   });

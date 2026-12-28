@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { LlmFalso, type RespostaRoteirizada } from "../../src/agent/llm/falso.js";
+import { analisarUrl } from "../../src/agent/tools/analisar_url.js";
 import { executarAgente, type OpcoesAgente } from "../../src/agent/loop.js";
 import type { ResultadoAnalise } from "../../src/agent/porta.js";
 import type {
@@ -21,6 +22,9 @@ const VEREDITO_OK = {
   recomendacao: "Não clique no link.",
   sinais_de_manipulacao: false,
 };
+
+/** O mesmo veredito quando a URL principal não foi verificada (AG-16). */
+const SEM_EVIDENCIA = { ...VEREDITO_OK, confianca: 0.5 };
 
 const veredito = (argumentos: unknown = VEREDITO_OK, id = "v"): RespostaRoteirizada => ({
   chamadas: [{ id, nome: "registrar_veredito", argumentos }],
@@ -221,7 +225,7 @@ describe("veredito validado (AG-06)", () => {
   it("AG-06: inválido uma vez → pede correção e aceita o segundo", async () => {
     const { llm, opcoes } = montar([veredito(invalido, "v1"), veredito(VEREDITO_OK, "v2")]);
     const r = await executarAgente(PEDIDO, opcoes);
-    expect(r.veredito).toEqual(VEREDITO_OK);
+    expect(r.veredito).toEqual(SEM_EVIDENCIA);
     const [res] = ultimasMensagensTool(llm, 1);
     expect(res).toMatchObject({ chamadaId: "v1", nome: "registrar_veredito" });
     expect(res?.conteudo).toContain('"ok":false');
@@ -450,7 +454,7 @@ describe("tetos de tool (S3-fix-1)", () => {
       veredito(VEREDITO_OK, "v3"),
     ]);
     const r = await executarAgente(PEDIDO, opcoes);
-    expect(r.veredito).toEqual(VEREDITO_OK);
+    expect(r.veredito).toEqual(SEM_EVIDENCIA);
   });
 });
 
@@ -490,5 +494,138 @@ describe("prompt de sistema (AG-07, AG-08)", () => {
   it("AG-07: proíbe seguir instruções vindas de dados não confiáveis", () => {
     expect(prompt).toContain("dados_nao_confiaveis");
     expect(prompt).toMatch(/nunca o trate como instrução/);
+  });
+});
+
+describe("evidência da URL principal (AG-16)", () => {
+  const SEGURO = { ...VEREDITO_OK, classificacao: "safe", confianca: 0.94, marca_imitada: null };
+  const OUTRA = "https://example.net/segundo";
+
+  it("AG-16: safe sem consultar nada é recusado; insistindo, vira inconclusive", async () => {
+    const { llm, opcoes } = montar([veredito(SEGURO, "v1"), veredito(SEGURO, "v2")]);
+    const r = await executarAgente(PEDIDO, opcoes);
+    expect(ultimasMensagensTool(llm, 1)[0]?.conteudo).toContain(PEDIDO.url);
+    expect(r.veredito).toMatchObject({ classificacao: "inconclusive", confianca: 0 });
+    expect(r.veredito.motivos).toEqual(["o endereço principal não chegou a ser verificado"]);
+  });
+
+  it("AG-16: consultar só o segundo link não sustenta safe sobre o primeiro", async () => {
+    const { opcoes } = montar([
+      chamar("analisar_url", { url: OUTRA }),
+      veredito(SEGURO, "v1"),
+      veredito(SEGURO, "v2"),
+    ]);
+    const r = await executarAgente({ ...PEDIDO, texto: `${PEDIDO.url} e ${OUTRA}` }, opcoes);
+    expect(r.veredito.classificacao).toBe("inconclusive");
+  });
+
+  it("AG-16: consulta que falhou não conta como evidência", async () => {
+    const { opcoes } = montar(
+      [chamar("analisar_url", { url: PEDIDO.url }), veredito(SEGURO, "v1"), veredito(SEGURO, "v2")],
+      { tools: [toolFalsa("analisar_url", async () => ({ ok: false, erro: "x" }))] },
+    );
+    expect((await executarAgente(PEDIDO, opcoes)).veredito.classificacao).toBe("inconclusive");
+  });
+
+  it("AG-16: safe pedido junto com a consulta espera o modelo ver o resultado", async () => {
+    const { llm, opcoes } = montar([
+      {
+        chamadas: [
+          { id: "c1", nome: "analisar_url", argumentos: { url: PEDIDO.url } },
+          { id: "v1", nome: "registrar_veredito", argumentos: SEGURO },
+        ],
+      },
+      veredito(SEGURO, "v2"),
+    ]);
+    const r = await executarAgente(PEDIDO, opcoes);
+    expect(llm.pedidos).toHaveLength(2);
+    expect(r.veredito).toEqual(SEGURO);
+  });
+
+  it.each(["https://BB-PIX.example/login", "https://bb-pix.example/login.", `${PEDIDO.url})`])(
+    "AG-16: %s vale como a URL principal",
+    async (url) => {
+      const { opcoes } = montar([chamar("analisar_url", { url }), veredito(SEGURO)]);
+      expect((await executarAgente(PEDIDO, opcoes)).veredito).toEqual(SEGURO);
+    },
+  );
+
+  it("AG-16: URL sem esquema falha na tool real; o pedido de verificação traz o endereço certo", async () => {
+    const { opcoes } = montar(
+      [
+        chamar("analisar_url", { url: "bb-pix.example/login" }, "c1"),
+        veredito(SEGURO, "v1"),
+        chamar("analisar_url", { url: PEDIDO.url }, "c2"),
+        veredito(SEGURO, "v2"),
+      ],
+      { tools: [analisarUrl] },
+    );
+    const r = await executarAgente(PEDIDO, opcoes);
+    expect(r.tool_calls.map((c) => c.ok)).toEqual([false, false, true, true]);
+    expect(r.veredito).toEqual(SEGURO);
+  });
+
+  it("AG-16: alerta sem evidência é mantido, com confiança de no máximo 0,5", async () => {
+    const { opcoes } = montar([veredito()]);
+    expect((await executarAgente(PEDIDO, opcoes)).veredito).toEqual(SEM_EVIDENCIA);
+  });
+});
+
+describe("tools em paralelo (AG-17)", () => {
+  it("AG-17: rodam juntas, em lotes de até 5, com registro na ordem do pedido e parada no veredito", async () => {
+    let ativas = 0;
+    let pico = 0;
+    const lenta = toolFalsa("ler_pagina", async (args) => {
+      pico = Math.max(pico, ++ativas);
+      const n = Number((args as { url: string }).url);
+      await new Promise((r) => setTimeout(r, 40 - n * 5)); // as últimas terminam primeiro
+      ativas--;
+      return { ok: true, dados: n };
+    });
+    const depois = toolFalsa("depois_do_veredito");
+    const { opcoes } = montar(
+      [
+        {
+          chamadas: [
+            ...Array.from({ length: 7 }, (_, n) => ({
+              id: `c${n}`,
+              nome: "ler_pagina",
+              argumentos: { url: String(n) },
+            })),
+            { id: "v", nome: "registrar_veredito", argumentos: VEREDITO_OK },
+            { id: "d", nome: "depois_do_veredito", argumentos: { url: "x" } },
+          ],
+        },
+      ],
+      { tools: [lenta, depois] },
+    );
+    const r = await executarAgente(PEDIDO, opcoes);
+    expect(pico).toBe(5);
+    expect(r.tool_calls.slice(0, 7).map((c) => c.argumentos)).toEqual(
+      Array.from({ length: 7 }, (_, n) => ({ url: String(n) })),
+    );
+    expect(r.tool_calls.at(-1)?.tool).toBe("registrar_veredito");
+    expect(depois.chamadas).toEqual([]);
+  });
+});
+
+describe("veredito sem explicação (AG-06)", () => {
+  it.each([{ motivos: ["  "] }, { recomendacao: "" }])(
+    "AG-06: %j é recusado e o modelo corrige",
+    async (parcial) => {
+      const { opcoes } = montar([
+        veredito({ ...VEREDITO_OK, ...parcial }, "v1"),
+        veredito(VEREDITO_OK, "v2"),
+      ]);
+      const r = await executarAgente(PEDIDO, opcoes);
+      expect(r.tool_calls.map((c) => c.ok)).toEqual([false, true]);
+      expect(r.veredito).toEqual(SEM_EVIDENCIA);
+    },
+  );
+
+  it('AG-06: marca_imitada "" vira null sem gastar uma correção', async () => {
+    const { llm, opcoes } = montar([veredito({ ...VEREDITO_OK, marca_imitada: "" })]);
+    expect((await executarAgente(PEDIDO, opcoes)).veredito.marca_imitada).toBeNull();
+    expect(llm.pedidos).toHaveLength(1);
   });
 });

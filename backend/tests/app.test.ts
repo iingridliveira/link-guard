@@ -195,3 +195,22 @@ describe("config", () => {
     expect(carregarConfig({}).porta).toBe(3333);
   });
 });
+
+describe("cabeçalhos de proteção", () => {
+  it("API-12: nosniff em toda resposta e no-store nas análises, inclusive nos erros", async () => {
+    const app = await criar((a) => {
+      a.get("/api/analises", async () => ({ itens: [] }));
+    });
+    const headers = { "x-cliente-id": CLIENTE };
+    const ok = await app.inject({ method: "GET", url: "/api/analises", headers });
+    const semId = await app.inject({ method: "GET", url: "/api/analises" });
+    expect([ok.statusCode, semId.statusCode]).toEqual([200, 400]);
+    for (const r of [ok, semId]) {
+      expect(r.headers["x-content-type-options"]).toBe("nosniff");
+      expect(r.headers["cache-control"]).toBe("private, no-store");
+    }
+    const saude = await app.inject({ method: "GET", url: "/api/saude" });
+    expect(saude.headers["x-content-type-options"]).toBe("nosniff");
+    expect(saude.headers["cache-control"]).toBeUndefined();
+  });
+});

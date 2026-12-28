@@ -7,7 +7,7 @@ export type RespostaRoteirizada = Partial<Omit<RespostaLLM, "chamadas">> & {
 /**
  * LLM de mentira para testes, dev e e2e (LLM_PROVIDER=falso).
  * Com roteiro, devolve as respostas na ordem (e falha quando acaba).
- * Sem roteiro, chama `registrar_veredito` com um veredito determinístico pela URL.
+ * Sem roteiro, chama `analisar_url` (quando disponível) e depois `registrar_veredito` com um veredito determinístico pela URL.
  */
 export class LlmFalso implements AdaptadorLLM {
   private proxima = 0;
@@ -31,6 +31,15 @@ function vereditoDeterministico(pedido: PedidoLLM): RespostaLLM {
   const primeira = pedido.mensagens.find((m) => m.papel === "usuario");
   const texto = primeira?.conteudo ?? "";
   const url = /https?:\/\/[^\s]+/i.exec(texto)?.[0] ?? "";
+  const jaConsultou = pedido.mensagens.some((m) => m.papel === "tool");
+  if (url && !jaConsultou && pedido.tools.some((t) => t.name === "analisar_url")) {
+    return {
+      texto: "",
+      chamadas: [{ id: "falso-0", nome: "analisar_url", argumentos: { url } }],
+      tokens_entrada: 0,
+      tokens_saida: 0,
+    };
+  }
   const host = URL.canParse(url) ? new URL(url).hostname.toLowerCase() : "";
   const golpe = /falso|golpe|phishing|login|promo/.test(host);
   const veredito = golpe
@@ -53,7 +62,8 @@ function vereditoDeterministico(pedido: PedidoLLM): RespostaLLM {
   return {
     texto: "",
     chamadas: [{ id: "falso-1", nome: "registrar_veredito", argumentos: veredito }],
-    tokens_entrada: 100,
-    tokens_saida: 20,
+    // Zero: nada foi cobrado, e tokens inventados viravam custo de modelo real no histórico.
+    tokens_entrada: 0,
+    tokens_saida: 0,
   };
 }

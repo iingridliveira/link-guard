@@ -50,6 +50,14 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     clienteIdDe(req);
   });
 
+  // Vale também para os erros. As análises são da pessoa: nada de cache no navegador nem em proxy.
+  app.addHook("onSend", async (req, reply) => {
+    reply.header("X-Content-Type-Options", "nosniff");
+    if (req.routeOptions.url?.startsWith("/api/analises")) {
+      reply.header("Cache-Control", "private, no-store");
+    }
+  });
+
   app.setNotFoundHandler(async (_req, reply) => {
     return reply.code(404).send(corpoErro("NAO_ENCONTRADA"));
   });

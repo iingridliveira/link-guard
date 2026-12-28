@@ -119,6 +119,8 @@ describe("runner de evals (S5a)", () => {
       {
         chamadas: [
           { id: "1", nome: "consultar_certificados", argumentos: { dominio: "a.example" } },
+          // AG-16: sem verificar a URL principal, o loop não aceitaria "safe".
+          { id: "u", nome: "analisar_url", argumentos: { url: "https://banco-falso.example/" } },
         ],
       },
       {
